@@ -4,7 +4,7 @@
 
 ```mermaid
 flowchart TD
-    FE["Frontend (Next.js PWA or /poc UI)"]
+    FE["Frontend (Next.js or Vue.js PWA)"]
     APP["Entry: main.py, app/main.py, dependencies.py"]
     API["Layer 1 — API Routes (app/api/): households.py, chores.py, plans.py, rewards.py"]
     SCH["Layer 2 — Validation (app/schemas/): common.py, household.py, chore.py, plan.py, reward.py"]
@@ -48,7 +48,7 @@ erDiagram
     PARTNERS |o--o{ REWARD_OFFERS : "suggests"
 ```
 
-- `HOUSEHOLDS` — The couple's shared home, current week, and last spinning wheel pick.
+- `HOUSEHOLDS` — The couple's shared home, current week.
 - `PARTNERS` — Partner A and Partner B, their available minutes, and active weekdays.
 - `ROOMS` — Active rooms selected for the home (e.g. Kitchen, Bathroom, Bedroom).
 - `CHORES` — Chore tasks, duration, frequency, current owner, and Enjoy / Like / Dislike ratings.

@@ -87,4 +87,5 @@ CORS is already configured in `app/main.py` for `http://localhost:3000` and `htt
 - `app/db/` — SQLite setup, queries, repository, and domain event logging (`sqlite3`)
 - `app/static/` — minimal monochrome 5-step POC UI served at `/poc`
 - `docs/architecture.md` — Clean Architecture and 8-entity database Mermaid diagrams
+- `docs/poc-learnings.md` — 2026 tech research, team split, and POC results & learnings
 - `tests/` — pytest suite covering the catalogue, chores, FairShare maths, and rewards
