@@ -1,0 +1,45 @@
+### 1. Create Starter Household & Week-1 50/50 Split
+POST http://127.0.0.1:8000/api/fairshare/starter-plan
+Content-Type: application/json
+
+{
+  "household_name": "Homeance",
+  "partners": [{"name": "Noor"}, {"name": "Milan"}],
+  "rooms": ["Kitchen", "Bathroom", "Living Room", "Bedroom", "Laundry"]
+}
+
+### 2. Inspect Current Weekly Plan & Joy Jar
+GET http://127.0.0.1:8000/api/households/current
+Accept: application/json
+
+### 3. Complete a Chore (replace {chore_id})
+POST http://127.0.0.1:8000/api/chores/{chore_id}/complete
+Content-Type: application/json
+
+{
+  "partner_slot": "B",
+  "actual_minutes": 42,
+  "vibe_rating": "dislike",
+  "completed_day": "Sunday"
+}
+
+### 4. Generate Week 2 (WEF1 + Pareto Optimal, No Rollover)
+POST http://127.0.0.1:8000/api/fairshare/rebalance
+Content-Type: application/json
+
+{
+  "target_week": 2,
+  "persist": true
+}
+
+### 5. Spin Random 6-Slice Joy Jar Wheel
+POST http://127.0.0.1:8000/api/rewards/spinning-wheel
+Content-Type: application/json
+
+{
+  "week_number": 2
+}
+
+### 6. Reset Development Data
+POST http://127.0.0.1:8000/api/dev/reset
+Accept: application/json
