@@ -16,15 +16,15 @@ class WeeklyPlan(BaseModel):
     week_number: int = 1
     fairness_mode: Literal[
         "week1_50_50_minutes",
-        "week2_perceived_disutility",
+        "week2_effort_score",
         "week2_busy_week_wef1",
     ] = "week1_50_50_minutes"
     weight_a: float = 0.5
     weight_b: float = 0.5
     raw_minutes_a: int = 0
     raw_minutes_b: int = 0
-    disutility_a: float = 0.0
-    disutility_b: float = 0.0
+    effort_score_a: float = 0.0
+    effort_score_b: float = 0.0
     is_wef1_valid: bool = True
     is_pareto_optimal: bool = True
 
@@ -105,18 +105,18 @@ class ChoreAssignmentOut(BaseModel):
     assigned_to: PartnerSlot
     assigned_name: str
     weekly_minutes: float
-    disutility_for_assignee: float
+    effort_score: float
     rotated: bool
     scheduled_days: list[str]
     rationale: str
 
 
 class EnvyAudit(BaseModel):
-    a_own_disutility: float
-    a_views_b_disutility: float
+    a_own_effort_score: float
+    a_views_b_effort_score: float
     a_envy_free_exact: bool
-    b_own_disutility: float
-    b_views_a_disutility: float
+    b_own_effort_score: float
+    b_views_a_effort_score: float
     b_envy_free_exact: bool
     is_wef1: bool
     is_pareto_optimal: bool
@@ -138,17 +138,17 @@ class RebalanceResponse(BaseModel):
     action_applied: RebalanceAction = "apply_from_week_2"
     fairness_mode: Literal[
         "week1_50_50_minutes",
-        "week2_perceived_disutility",
+        "week2_effort_score",
         "week2_busy_week_wef1",
     ]
     weights: dict[str, float]
     raw_minutes: dict[str, int]
     raw_minute_split_pct: dict[str, float]
-    before_disutility: dict[str, float]
-    after_disutility: dict[str, float]
-    joint_disutility_before: float
-    joint_disutility_after: float
-    joint_disutility_drop_pct: float
+    before_effort_score: dict[str, float]
+    after_effort_score: dict[str, float]
+    joint_effort_before: float
+    joint_effort_after: float
+    joint_effort_drop_pct: float
     is_wef1: bool
     is_pareto_optimal: bool
     solver_type: Literal["kajibuntan_adjusted_winner"] = "kajibuntan_adjusted_winner"

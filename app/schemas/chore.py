@@ -81,8 +81,16 @@ class ChoreUpdateRequest(BaseModel):
 
 class ChoreCompleteRequest(BaseModel):
     partner_slot: PartnerSlot
-    actual_minutes: Optional[int] = Field(default=None, ge=1, le=300)
-    vibe_rating: Optional[Vibe] = None
+    actual_minutes: Optional[int] = Field(
+        default=None,
+        ge=1,
+        le=300,
+        description="Actual minutes spent (1-300); blended via EMA 0.7*old + 0.3*actual unless skipped",
+    )
+    vibe_rating: Optional[Vibe] = Field(
+        default=None,
+        description="5-level feeling: enjoy (0.7x), like (0.85x), neutral (1.0x), rather_skip (1.15x), dislike (1.3x)",
+    )
     completed_day: Optional[str] = "Wednesday"
     skipped: bool = False
     source: str = "tap"

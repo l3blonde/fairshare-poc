@@ -1,0 +1,425 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>How FairShare Works? | HOMEANCE</title>
+  <link rel="stylesheet" href="/static/poc.css?v=8" />
+  <link rel="stylesheet" href="/static/learn.css?v=17" />
+</head>
+<body class="learn-body">
+  <div class="learn-wrap">
+    <header class="top-nav">
+      <a class="top-brand" href="/poc">
+        <img class="docs-logo" src="/static/homeance-logo.svg" alt="Homeance logo" />
+        <img class="docs-wordmark" src="/static/homeance-wordmark.svg?v=2" alt="HOMEANCE" />
+      </a>
+      <div class="top-links">
+        <a class="btn btn-sm" href="/poc">FairShare POC</a>
+        <a class="btn btn-sm" href="/docs" target="_blank">API Docs</a>
+      </div>
+    </header>
+
+    <section class="learn-hero">
+      <h1>How FairShare Works?</h1>
+      <details class="story-accordion">
+        <summary>
+          <span>A lightweight fairness engine that helps couples find a household chore split that works for both, in three simple steps.</span>
+          <svg class="acc-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+        </summary>
+        <div class="story-body">
+          <p>
+            Homeance FairShare is a chore allocation engine developed by <strong>Chore4</strong>, a team of four Thomas More students who wanted to solve a simple UX problem: how can we help romantic partners share household chores fairly and reduce mental load without making the app itself feel like another chore on the list? We want to help them spend more fun time together and less time arguing over chores. Because we are trying to solve a problem we face ourselves: 50/50 doesn't always mean fair. One partner might have more time, enjoy certain chores or simply not mind doing them, while the other feels differently.
+          </p>
+          <p>
+            Usability tests showed that couples wanted less input, and research highlighted a growing 2026 backlash against oversharing apps and excessive data collection, so we knew we had to keep things simple: less input, less sharing and a system that learns over time. We spent hours researching academic papers, university studies and mathematical models to understand what a fair split could actually look like, bringing together ideas from the University of Tokyo's Kajibuntan method, WEF1, indivisible chore research and EMA time learning to build our own FairShare engine, helping couples find a balance that works for both in three simple steps.
+          </p>
+          <div class="paper-pills">
+            <a class="paper-pill" href="https://ojs.aaai.org/index.php/AAAI/article/view/27075/26847" target="_blank" rel="noopener noreferrer">Kajibuntan (UTokyo, 2023) PDF &#8599;</a>
+            <a class="paper-pill" href="https://arxiv.org/pdf/2301.08090.pdf" target="_blank" rel="noopener noreferrer">WEF1 (Macau, 2023) PDF &#8599;</a>
+            <a class="paper-pill" href="https://arxiv.org/pdf/1807.10684.pdf" target="_blank" rel="noopener noreferrer">Aziz et al. (2022) PDF &#8599;</a>
+            <a class="paper-pill" href="https://arxiv.org/pdf/2110.11285.pdf" target="_blank" rel="noopener noreferrer">Ebadian et al. (2022) PDF &#8599;</a>
+            <a class="paper-pill" href="https://www.itl.nist.gov/div898/handbook/pmc/section4/pmc431.htm" target="_blank" rel="noopener noreferrer">EMA Smoothing (NIST) &#8599;</a>
+            <a class="paper-pill" href="https://ec.europa.eu/eurostat/documents/3859598/11597606/KS-GQ-20-011-EN-N.pdf/2567be02-f395-f1d0-d64d-d375192d6f10?t=1607360062000" target="_blank" rel="noopener noreferrer">Eurostat HETUS PDF &#8599;</a>
+          </div>
+        </div>
+      </details>
+    </section>
+
+    <nav class="step-tabs" role="tablist">
+      <button type="button" class="tab-btn active" data-tab="effort">
+        <span class="tab-kicker">Step 1</span>
+        <span class="tab-title">Weigh each chore</span>
+        <span class="tab-sub">How heavy does it feel?</span>
+      </button>
+      <button type="button" class="tab-btn" data-tab="split">
+        <span class="tab-kicker">Step 2</span>
+        <span class="tab-title">Divide the week</span>
+        <span class="tab-sub">Who gets what, and proof it's WEF1 fair</span>
+      </button>
+      <button type="button" class="tab-btn" data-tab="ema">
+        <span class="tab-kicker">Step 3</span>
+        <span class="tab-title">Learn your home's real speed</span>
+        <span class="tab-sub">So Week 2 gets even smarter</span>
+      </button>
+    </nav>
+
+    <!-- TAB 1: EFFORT SCORE -->
+    <section class="tab-pane" id="tab-effort">
+      <p class="tab-lead">
+        <strong>What is an Effort Score?</strong> Instead of asking couples whether a chore feels easy or hard, we use average chore duration from Eurostat data and ask one simple question: <em>How do you feel about this chore?</em> We turn each partner's feelings and the chore's estimated time into an Effort Score so disliked chores get more points, while chores they enjoy get fewer.
+      </p>
+      <div class="studio-grid">
+        <div class="panel">
+          <div class="panel-head">
+            <h2 class="panel-title">Chore Duration: <span id="pref-min-val" style="color:var(--ink)">20 min</span></h2>
+            <span class="meta" id="pref-selected-val">Dislike it &middot; 26 pts</span>
+          </div>
+          <div class="range-bar">
+            <input id="pref-slider" type="range" min="5" max="60" step="1" value="20" />
+            <div class="quick-ticks">
+              <button type="button" class="tick-chip" data-pm="5">5m</button>
+              <button type="button" class="tick-chip" data-pm="15">15m</button>
+              <button type="button" class="tick-chip" data-pm="20">20m</button>
+              <button type="button" class="tick-chip" data-pm="30">30m</button>
+              <button type="button" class="tick-chip" data-pm="45">45m</button>
+              <button type="button" class="tick-chip" data-pm="60">60m</button>
+            </div>
+          </div>
+          <div class="pref-list" id="pref-rows"></div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <h2 class="panel-title">Live Formula</h2>
+            <div class="seg-toggle">
+              <button type="button" class="seg-btn active" data-panel="effort" data-mode="math">Math</button>
+              <button type="button" class="seg-btn" data-panel="effort" data-mode="python">Python</button>
+              <button type="button" class="seg-btn" data-panel="effort" data-mode="db">Database</button>
+            </div>
+          </div>
+          <div class="math-view" id="effort-math">
+            <div class="math-box">
+              <div class="math-eq">
+                <var>E</var><sub>i,j</sub> = <var>T</var><sub>j</sub> &times; <var>P</var><sub>i,j</sub>
+              </div>
+              <div class="math-live" id="effort-live-eq"></div>
+              <div class="sym-list">
+                <div class="sym-item"><span class="sym-key"><var>E</var><sub>i,j</sub></span><span class="sym-desc"><strong>Effort Score:</strong> Perceived workload for partner <var>i</var> (who) doing chore <var>j</var> (which chore), measured in effort points.</span></div>
+                <div class="sym-item"><span class="sym-key"><var>T</var><sub>j</sub></span><span class="sym-desc"><strong>Duration:</strong> Estimated time in minutes for chore <var>j</var>.</span></div>
+                <div class="sym-item"><span class="sym-key"><var>P</var><sub>i,j</sub></span><span class="sym-desc"><strong>Vibe Multiplier:</strong> Captures mental and emotional load for partner <var>i</var> on chore <var>j</var> (0.70&times; Enjoy to 1.30&times; Dislike), making enjoyed chores lighter and disliked chores heavier.</span></div>
+              </div>
+            </div>
+          </div>
+          <div class="py-view hidden" id="effort-python">
+            <pre class="code-pre" id="effort-live-py"></pre>
+          </div>
+          <div class="db-view hidden" id="effort-db">
+            <div class="table-wrap">
+              <table class="map-table">
+                <thead><tr><th>Math</th><th>Python &amp; SQLite</th><th>Meaning</th></tr></thead>
+                <tbody>
+                  <tr>
+                    <td><var>E</var><sub>i,j</sub></td>
+                    <td><code>effort_score()</code><code>effort_a</code><code>effort_b</code><code>weekly_plans.effort_score_a</code><code>weekly_plans.effort_score_b</code></td>
+                    <td>Perceived workload for partner <var>i</var> doing chore <var>j</var>, in effort points.</td>
+                  </tr>
+                  <tr>
+                    <td><var>T</var><sub>j</sub></td>
+                    <td><code>weekly_minutes</code><code>chores.estimated_minutes * weekly_occurrences</code></td>
+                    <td>Total weekly minutes for chore <var>j</var>: single session duration multiplied by how many times per week it happens (e.g. 7 for daily, 1 for weekly).</td>
+                  </tr>
+                  <tr>
+                    <td><var>P</var><sub>i,j</sub></td>
+                    <td><code>VIBE_MULT[vibe]</code><code>chores.vibe_partner_a</code><code>chores.vibe_partner_b</code></td>
+                    <td>Captures mental and emotional load as a vibe multiplier (0.70&times; Enjoy to 1.30&times; Dislike).</td>
+                  </tr>
+                  <tr>
+                    <td><var>j</var></td>
+                    <td><code>j</code> in solver<code>chores.id</code> in SQLite</td>
+                    <td>Chore position in solver loops, matched to <code>chores.id</code> in SQLite.</td>
+                  </tr>
+                  <tr>
+                    <td><var>i</var></td>
+                    <td><code>partner_a</code><code>partner_b</code><code>partners.slot</code></td>
+                    <td>Partner's fixed seat in the couple (slot A = creator, slot B = invited partner), kept stable even if display names change.</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="tab-footer">
+        <span></span>
+        <button type="button" class="btn btn-primary" data-goto="split">Next: Step 2, Divide the week &rarr;</button>
+      </div>
+    </section>
+
+    <!-- TAB 2: FAIR SPLIT -->
+    <section class="tab-pane hidden" id="tab-split">
+      <p class="tab-lead">
+        <strong>How does FairShare split chores?</strong> It lines chores up by who minds each one least, takes turns on chores both partners dislike, and picks the dividing line that passes WEF1 fairness with the lowest total effort.
+      </p>
+
+      <details class="story-accordion def-accordion">
+        <summary>
+          <span>Read the full Kajibuntan and WEF1 definition</span>
+          <svg class="acc-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+        </summary>
+        <div class="story-body">
+          <p>
+            Imagine you and your partner have 5 chores per week and you need to share them fairly. Each chore has an Effort Score for you and your partner, based on how long the chore takes and how each person feels about doing it. If you enjoy cooking but your partner dislikes it, giving cooking to your partner would create unnecessary misery. FairShare uses the <strong>Kajibuntan</strong> method to sort chores by who minds each one least, rotates chores both partners dislike, and tests different splits by moving a dividing line along the list. Because you cannot split a chore in half, two lists rarely have exactly the same total effort. Every split must pass so called <strong>Weighted Envy Freeness up to One Chore (WEF1)</strong>, a mathematical fairness concept stating that if one partner has a heavier workload, mentally removing one chore from that partner's own list is enough to eliminate the imbalance, taking both partners' available time into account. Among all splits that pass, FairShare picks the one with the smallest gap and lowest total effort.
+          </p>
+        </div>
+      </details>
+
+      <div class="game-grid">
+        <div class="panel move-panel">
+          <div class="coach-inline" id="coach-bar"></div>
+
+          <div class="vibe-editor-inline" id="vibe-editor">
+            <div class="row-between">
+              <span>Editing: <strong id="edit-chore-name">Cooking</strong> <span class="meta" id="edit-chore-meta">(30 min)</span></span>
+              <span class="meta" id="edit-chore-status">Last week: Partner</span>
+            </div>
+            <div class="vibe-stack">
+              <div class="dot-card" id="me-vibe-card">
+                <div class="row-between">
+                  <strong>Me</strong>
+                  <span class="vibe-pts" id="me-vibe-pts">39 pts</span>
+                </div>
+                <img class="dot-face" id="me-vibe-face" src="/static/vibes/dislike.svg" alt="Dislike it" />
+                <div class="dot-feeling" id="me-vibe-label">Dislike it</div>
+                <span class="guide-arrow stage-hidden" id="me-vibe-arrow">&#8595; Drag right to Enjoy it</span>
+                <div class="vibe-slider-wrap">
+                  <div class="vibe-stops"><span class="vibe-stop-dot"></span><span class="vibe-stop-dot"></span><span class="vibe-stop-dot"></span><span class="vibe-stop-dot"></span><span class="vibe-stop-dot"></span></div>
+                  <input class="vibe-range" id="me-vibe-slider" type="range" min="0" max="4" step="1" value="0" />
+                </div>
+                <div class="stop-labels">
+                  <button type="button" class="stop-btn active" data-who="vibeA" data-idx="0">Dislike</button>
+                  <button type="button" class="stop-btn" data-who="vibeA" data-idx="1">Skip</button>
+                  <button type="button" class="stop-btn" data-who="vibeA" data-idx="2">Neutral</button>
+                  <button type="button" class="stop-btn" data-who="vibeA" data-idx="3">Like</button>
+                  <button type="button" class="stop-btn" data-who="vibeA" data-idx="4">Enjoy</button>
+                </div>
+              </div>
+
+              <div class="dot-card" id="partner-vibe-card">
+                <div class="row-between">
+                  <strong>Partner</strong>
+                  <span class="vibe-pts" id="partner-vibe-pts">34.5 pts</span>
+                </div>
+                <img class="dot-face" id="partner-vibe-face" src="/static/vibes/rather_skip.svg" alt="Rather skip it" />
+                <div class="dot-feeling" id="partner-vibe-label">Rather skip it</div>
+                <div class="vibe-slider-wrap">
+                  <div class="vibe-stops"><span class="vibe-stop-dot"></span><span class="vibe-stop-dot"></span><span class="vibe-stop-dot"></span><span class="vibe-stop-dot"></span><span class="vibe-stop-dot"></span></div>
+                  <input class="vibe-range" id="partner-vibe-slider" type="range" min="0" max="4" step="1" value="1" />
+                </div>
+                <div class="stop-labels">
+                  <button type="button" class="stop-btn" data-who="vibeB" data-idx="0">Dislike</button>
+                  <button type="button" class="stop-btn active" data-who="vibeB" data-idx="1">Skip</button>
+                  <button type="button" class="stop-btn" data-who="vibeB" data-idx="2">Neutral</button>
+                  <button type="button" class="stop-btn" data-who="vibeB" data-idx="3">Like</button>
+                  <button type="button" class="stop-btn" data-who="vibeB" data-idx="4">Enjoy</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel solve-panel" id="result-panel">
+          <div class="panel-head">
+            <h2 class="panel-title">Your Balanced Week</h2>
+            <span class="result-pill" id="result-status-pill">Fair Split Verified &#10003;</span>
+          </div>
+          <p class="solve-hint">Tap any chore below to edit feelings on the left. FairShare automatically rebalances both columns.</p>
+
+          <div class="week-cols">
+            <div class="week-col me-col">
+              <div class="bal-head">
+                <span><span class="bal-who">Me</span> <span class="meta" id="me-count">0 chores</span></span>
+                <strong class="bal-pts" id="me-val">0 pts</strong>
+              </div>
+              <div class="pref-bar-track" style="margin-bottom:10px"><div class="pref-bar-fill" id="me-bar" style="width:0%"></div></div>
+              <div class="col-chores" id="me-chores"></div>
+            </div>
+            <div class="week-col partner-col">
+              <div class="bal-head">
+                <span><span class="bal-who">Partner</span> <span class="meta" id="partner-count">0 chores</span></span>
+                <strong class="bal-pts" id="partner-val">0 pts</strong>
+              </div>
+              <div class="pref-bar-track" style="margin-bottom:10px"><div class="pref-bar-fill" id="partner-bar" style="width:0%"></div></div>
+              <div class="col-chores" id="partner-chores"></div>
+            </div>
+          </div>
+
+          <div class="proof-box" id="wef1-proof" style="margin-top:14px"></div>
+        </div>
+      </div>
+
+      <div class="panel">
+          <div class="panel-head">
+            <h2 class="panel-title">Live Formula</h2>
+            <div class="seg-toggle">
+              <button type="button" class="seg-btn active" data-panel="split" data-mode="math">Math</button>
+              <button type="button" class="seg-btn" data-panel="split" data-mode="python">Python</button>
+              <button type="button" class="seg-btn" data-panel="split" data-mode="db">Database</button>
+            </div>
+          </div>
+          <div class="math-view" id="split-math">
+            <div class="math-box">
+              <div class="math-subhead">1. WEF1 Fairness Check</div>
+              <div class="math-eq" style="font-size:18px">
+                <span class="frac"><span class="num"><var>E</var><sub>A</sub>(A) &minus; <var>E</var><sub>A,k</sub></span><span class="den"><var>w</var><sub>A</sub></span></span>
+                &le;
+                <span class="frac"><span class="num"><var>E</var><sub>A</sub>(B)</span><span class="den"><var>w</var><sub>B</sub></span></span>
+              </div>
+              <div class="math-subhead" style="margin-top:10px">2. FairShare Balance Score</div>
+              <div class="math-eq">
+                Score = &#124;
+                <span class="frac"><span class="num"><var>E</var><sub>A</sub>(A)</span><span class="den"><var>w</var><sub>A</sub></span></span>
+                &minus;
+                <span class="frac"><span class="num"><var>E</var><sub>B</sub>(B)</span><span class="den"><var>w</var><sub>B</sub></span></span>
+                &#124; + 0.25(<var>E</var><sub>A</sub>+<var>E</var><sub>B</sub>)
+              </div>
+              <div class="math-live" id="split-live-eq"></div>
+              <div class="sym-list">
+                <div class="sym-item"><span class="sym-key"><var>E</var><sub>A</sub>(A)</span><span class="sym-desc"><strong>Partner Effort:</strong> Total effort score of chores assigned to Me (and <var>E</var><sub>B</sub>(B) for Partner).</span></div>
+                <div class="sym-item"><span class="sym-key"><var>E</var><sub>A,k</sub></span><span class="sym-desc"><strong>Dropped Chore:</strong> One chore removed from the heavier partner's own list to prove WEF1 fairness.</span></div>
+                <div class="sym-item"><span class="sym-key"><var>w</var><sub>A</sub>, <var>w</var><sub>B</sub></span><span class="sym-desc"><strong>Time Share:</strong> Equal 0.50 / 0.50 weekly time share for each partner in this example.</span></div>
+              </div>
+            </div>
+          </div>
+          <div class="py-view hidden" id="split-python">
+            <pre class="code-pre" id="split-live-py"></pre>
+          </div>
+          <div class="db-view hidden" id="split-db">
+            <div class="table-wrap">
+              <table class="map-table">
+                <thead><tr><th>Math</th><th>Python &amp; SQLite</th><th>Meaning</th></tr></thead>
+                <tbody>
+                  <tr>
+                    <td><var>E</var><sub>A</sub>(A), <var>E</var><sub>B</sub>(B)</td>
+                    <td><code>ea</code><code>eb</code><code>weekly_plans.effort_score_a</code><code>weekly_plans.effort_score_b</code></td>
+                    <td>Weekly effort score totals assigned to Me and Partner.</td>
+                  </tr>
+                  <tr>
+                    <td><var>w</var><sub>A</sub>, <var>w</var><sub>B</sub></td>
+                    <td><code>w_a</code><code>w_b</code><code>weekly_plans.weight_a</code><code>weekly_plans.weight_b</code><code>partners.weekly_available_minutes</code></td>
+                    <td>Each partner's share of weekly available time.</td>
+                  </tr>
+                  <tr>
+                    <td>WEF1</td>
+                    <td><code>is_wef1()</code><code>weekly_plans.is_wef1_valid</code></td>
+                    <td>Stored as 1 when neither partner wants to swap after dropping at most 1 chore.</td>
+                  </tr>
+                  <tr>
+                    <td>Rotation</td>
+                    <td><code>locked</code><code>chores.last_owner</code><code>chores.assigned_slot</code></td>
+                    <td>Rotates chores both partners dislike away from last week's owner.</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+      <div class="tab-footer">
+        <button type="button" class="btn" data-goto="effort">&larr; Step 1: Weigh each chore</button>
+        <button type="button" class="btn btn-primary" data-goto="ema">Next: Step 3, Learn your home's real speed &rarr;</button>
+      </div>
+    </section>
+
+    <!-- TAB 3: EMA -->
+    <section class="tab-pane hidden" id="tab-ema">
+      <p class="tab-lead">
+        <strong>Why do we need Smart Memory?</strong> Suppose vacuuming normally takes 20 minutes, and one Sunday after a party it takes 60 minutes. If we simply replaced the old time with 60 minutes, FairShare would panic and assume vacuuming always takes an hour, ruining next week's split. Instead, <strong>Exponential Moving Average (EMA)</strong> blends 70% of the past estimate with 30% of the logged time, quietly learning your home's real speed with zero AI and without letting one chaotic day break the balance.
+      </p>
+      <div class="studio-grid">
+        <div class="panel">
+          <div class="panel-head">
+            <h2 class="panel-title">Actual Time Logged: <span id="ema-actual-val" style="color:var(--ink)">60 min</span></h2>
+            <span class="meta" id="ema-preview-val">Next: 32m</span>
+          </div>
+          <p class="solve-hint">Try clicking <strong>Chaos 60m</strong> then <strong>Log Actual Time</strong> to see why one unusual day never breaks next week's plan.</p>
+          <svg class="ema-chart" id="ema-svg" viewBox="0 0 420 165" aria-label="EMA trend chart"></svg>
+          <div class="range-bar">
+            <input id="ema-slider" type="range" min="5" max="60" step="1" value="60" />
+            <div class="quick-ticks">
+              <button type="button" class="btn btn-sm btn-primary" id="ema-log-btn">Log Actual Time</button>
+              <button type="button" class="tick-chip" data-ema="12">Fast 12m</button>
+              <button type="button" class="tick-chip" data-ema="18">Normal 18m</button>
+              <button type="button" class="tick-chip" data-ema="60">Chaos 60m</button>
+              <button type="button" class="tick-chip" id="ema-reset-btn">Reset 20m</button>
+            </div>
+          </div>
+          <div class="meta" id="ema-trail-text"></div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <h2 class="panel-title">Live Formula</h2>
+            <div class="seg-toggle">
+              <button type="button" class="seg-btn active" data-panel="ema" data-mode="math">Math</button>
+              <button type="button" class="seg-btn" data-panel="ema" data-mode="python">Python</button>
+              <button type="button" class="seg-btn" data-panel="ema" data-mode="db">Database</button>
+            </div>
+          </div>
+          <div class="math-view" id="ema-math">
+            <div class="math-box">
+              <div class="math-eq" style="font-size:19px">
+                <var>T</var><sub>new</sub> = max(5, round(0.7<var>T</var><sub>old</sub> + 0.3<var>T</var><sub>actual</sub>))
+              </div>
+              <div class="math-live" id="ema-live-eq"></div>
+              <div class="sym-list">
+                <div class="sym-item"><span class="sym-key"><var>T</var><sub>old</sub></span><span class="sym-desc"><strong>Prior Estimate:</strong> Previous chore duration in minutes (Eurostat baseline or last week's estimate).</span></div>
+                <div class="sym-item"><span class="sym-key"><var>T</var><sub>actual</sub></span><span class="sym-desc"><strong>Logged Time:</strong> Actual minutes reported by a partner after completing the chore.</span></div>
+                <div class="sym-item"><span class="sym-key">0.7 / 0.3</span><span class="sym-desc"><strong>Smooth Blend:</strong> Keeps 70% memory and 30% new feedback so one unusual day never skews next week.</span></div>
+              </div>
+            </div>
+          </div>
+          <div class="py-view hidden" id="ema-python">
+            <pre class="code-pre" id="ema-live-py"></pre>
+          </div>
+          <div class="db-view hidden" id="ema-db">
+            <div class="table-wrap">
+              <table class="map-table">
+                <thead><tr><th>Math</th><th>Python &amp; SQLite</th><th>Meaning</th></tr></thead>
+                <tbody>
+                  <tr>
+                    <td><var>T</var><sub>old</sub></td>
+                    <td><code>estimated_minutes</code><code>chores.estimated_minutes</code></td>
+                    <td>Eurostat baseline or prior single session chore estimate.</td>
+                  </tr>
+                  <tr>
+                    <td><var>T</var><sub>actual</sub></td>
+                    <td><code>actual_minutes</code><code>chore_completions.actual_minutes</code></td>
+                    <td>Real minutes logged by a partner after finishing a chore.</td>
+                  </tr>
+                  <tr>
+                    <td><var>T</var><sub>new</sub></td>
+                    <td><code>ema_minutes</code><code>ema_duration()</code><code>chores.estimated_minutes</code></td>
+                    <td>Blended single session duration (70% old + 30% actual, minimum 5m).</td>
+                  </tr>
+                  <tr>
+                    <td><var>T</var><sub>j</sub></td>
+                    <td><code>weekly_minutes</code><code>ema_minutes * weekly_occurrences</code></td>
+                    <td>Weekly chore duration fed into <code>effort_score()</code>.</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+      <div class="tab-footer">
+        <button type="button" class="btn" data-goto="split">&larr; Step 2: Divide the week</button>
+        <a class="btn btn-primary" href="/poc">Try FairShare POC &rarr;</a>
+      </div>
+    </section>
+  </div>
+
+  <script src="/static/learn.js?v=15"></script>
+</body>
+</html>

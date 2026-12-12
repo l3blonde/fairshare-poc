@@ -93,7 +93,13 @@ class SQLiteReadMixin(SQLiteDatabase):
         rows = self._query_all(
             "SELECT * FROM weekly_plans WHERE household_id = ? ORDER BY week_number ASC", (household_id,)
         )
-        return [WeeklyPlan.model_validate(dict(r)) for r in rows]
+        plans: list[WeeklyPlan] = []
+        for r in rows:
+            item = dict(r)
+            if item.get("fairness_mode") == "week2_perceived_disutility":
+                item["fairness_mode"] = "week2_effort_score"
+            plans.append(WeeklyPlan.model_validate(item))
+        return plans
 
     def get_reward_items(self, household_id: str) -> list[RewardItem]:
         rows = self._query_all("SELECT * FROM reward_offers WHERE household_id = ?", (household_id,))

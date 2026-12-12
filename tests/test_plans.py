@@ -130,9 +130,9 @@ def test_week2_rebalance_actions_and_wef1_math(client: TestClient) -> None:
     assert data["solver_type"] == "kajibuntan_adjusted_winner"
     assert set(data["assigned_A"]) == {"Clean shower", "Vacuum living room", "Wash laundry"}
     assert set(data["assigned_B"]) == {"Wash dishes"}
-    assert data["after_disutility"] == {"A": 63.0, "B": 49.0}
-    assert data["joint_disutility_before"] == 163.0
-    assert data["joint_disutility_after"] == 112.0
+    assert data["after_effort_score"] == {"A": 63.0, "B": 49.0}
+    assert data["joint_effort_before"] == 163.0
+    assert data["joint_effort_after"] == 112.0
     assert "Clean shower" in data["rotated_chores"]
 
     shower_out = next(a for a in data["assignments"] if a["name"] == "Clean shower")

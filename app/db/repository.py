@@ -138,14 +138,14 @@ class SQLiteStore(SQLiteReadMixin):
             """
             INSERT OR REPLACE INTO weekly_plans
             (id, household_id, week_number, fairness_mode, weight_a, weight_b,
-             raw_minutes_a, raw_minutes_b, disutility_a, disutility_b,
+             raw_minutes_a, raw_minutes_b, effort_score_a, effort_score_b,
              is_wef1_valid, is_pareto_optimal)
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 plan.id, plan.household_id, plan.week_number, plan.fairness_mode,
                 plan.weight_a, plan.weight_b, plan.raw_minutes_a, plan.raw_minutes_b,
-                plan.disutility_a, plan.disutility_b, int(plan.is_wef1_valid),
+                plan.effort_score_a, plan.effort_score_b, int(plan.is_wef1_valid),
                 int(plan.is_pareto_optimal),
             ),
         )

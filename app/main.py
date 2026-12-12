@@ -64,7 +64,7 @@ def create_app(db_path: Optional[str] = None) -> FastAPI:
 
     @app.get("/", tags=["6. System"], summary="API entry point")
     def root() -> dict[str, Any]:
-        return {"service": "Homeance API", "status": "ok", "docs": "/docs", "poc": "/poc", "health": "/health"}
+        return {"service": "Homeance API", "status": "ok", "docs": "/docs", "poc": "/poc", "learn": "/learn", "health": "/health"}
 
     @app.get("/docs", include_in_schema=False, response_class=HTMLResponse)
     def custom_swagger_docs() -> HTMLResponse:
@@ -73,12 +73,26 @@ def create_app(db_path: Optional[str] = None) -> FastAPI:
             title=f"{app.title} — Docs",
             swagger_ui_parameters={"defaultModelsExpandDepth": 0, "docExpansion": "list"},
         ).body.decode("utf-8")
-        return HTMLResponse(content=html.replace("</head>", '<link rel="stylesheet" href="/static/poc.css"></head>'))
+        header = (
+            '<header class="docs-brand">'
+            '<div class="brand"><img class="docs-logo" src="/static/homeance-logo.svg" alt="Homeance logo" />'
+            '<div><img class="docs-wordmark" src="/static/homeance-wordmark.svg?v=2" alt="Homeance" />'
+            '<div class="brand-sub">FairShare Engine · REST Docs</div></div></div>'
+            '<div class="docs-actions"><a class="btn btn-sm" href="/learn">Learn the Math</a><a class="btn btn-sm" href="/poc">FairShare POC</a></div>'
+            "</header>"
+        )
+        html = html.replace("</head>", '<link rel="stylesheet" href="/static/poc.css?v=8"></head>')
+        return HTMLResponse(content=html.replace('<div id="swagger-ui">', f'{header}<div id="swagger-ui">'))
 
     @app.get("/poc", include_in_schema=False, response_class=FileResponse)
     @app.get("/poc/", include_in_schema=False, response_class=FileResponse)
     def poc_app() -> FileResponse:
         return FileResponse(STATIC_DIR / "poc.html")
+
+    @app.get("/learn", include_in_schema=False, response_class=FileResponse)
+    @app.get("/learn/", include_in_schema=False, response_class=FileResponse)
+    def learn_page() -> FileResponse:
+        return FileResponse(STATIC_DIR / "learn.html")
 
     @app.get("/health", tags=["6. System"], summary="Service health check")
     def health() -> dict[str, str]:

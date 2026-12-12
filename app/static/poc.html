@@ -3,23 +3,20 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Homeance — FairShare 5-Step POC</title>
-  <link rel="stylesheet" href="/static/poc.css" />
+  <title>HOMEANCE — FairShare</title>
+  <link rel="stylesheet" href="/static/poc.css?v=8" />
 </head>
 <body>
   <div class="wrap">
-    <header class="topbar">
-      <div class="brand">
-        <img src="/static/homeance-logo.svg" alt="Homeance logo" />
-        <div>
-          <div class="brand-title">Homeance</div>
-          <div class="brand-sub">FairShare Engine</div>
-        </div>
-      </div>
-      <div class="top-actions">
-        <a class="btn btn-sm" href="/docs" target="_blank">API Docs</a>
-        <button class="btn btn-sm" id="reset-btn" type="button">Reset</button>
-      </div>
+    <div class="util-bar">
+      <a class="util-link" href="/docs" target="_blank">API Docs</a>
+      <a class="util-link" href="/learn">Learn the Math</a>
+      <button class="util-link" id="reset-btn" type="button">Reset</button>
+    </div>
+
+    <header class="hero-brand">
+      <img class="hero-logo" src="/static/homeance-logo.svg" alt="Homeance logo" />
+      <img class="hero-wordmark" src="/static/homeance-wordmark.svg?v=2" alt="HOMEANCE" />
     </header>
 
     <nav class="stepper" id="stepper"></nav>
@@ -32,6 +29,6 @@
     </footer>
   </div>
 
-  <script src="/static/poc.js"></script>
+  <script src="/static/poc.js?v=8"></script>
 </body>
 </html>

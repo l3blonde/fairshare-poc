@@ -90,8 +90,8 @@ CREATE TABLE IF NOT EXISTS weekly_plans (
     weight_b REAL NOT NULL,
     raw_minutes_a INTEGER NOT NULL,
     raw_minutes_b INTEGER NOT NULL,
-    disutility_a REAL NOT NULL,
-    disutility_b REAL NOT NULL,
+    effort_score_a REAL NOT NULL,
+    effort_score_b REAL NOT NULL,
     is_wef1_valid INTEGER NOT NULL,
     is_pareto_optimal INTEGER NOT NULL,
     FOREIGN KEY (household_id) REFERENCES households(id) ON DELETE CASCADE
@@ -161,3 +161,7 @@ class SQLiteDatabase:
     def _init_schema(self) -> None:
         with self._tx() as conn:
             conn.executescript(SCHEMA_SQL)
+            cols = {row["name"] for row in conn.execute("PRAGMA table_info(weekly_plans)").fetchall()}
+            for old_col, new_col in (("disutility_a", "effort_score_a"), ("disutility_b", "effort_score_b")):
+                if old_col in cols and new_col not in cols:
+                    conn.execute(f"ALTER TABLE weekly_plans RENAME COLUMN {old_col} TO {new_col}")

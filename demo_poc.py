@@ -72,12 +72,12 @@ def main() -> None:
                 },
             ).json()
             print(
-                f"3. Week 2 Rebalance: Noor {w2['raw_minutes']['A']}m ({w2['after_disutility']['A']} disutility) | "
-                f"Milan {w2['raw_minutes']['B']}m ({w2['after_disutility']['B']} disutility)"
+                f"3. Week 2 Rebalance: Noor {w2['raw_minutes']['A']}m ({w2['after_effort_score']['A']} effort pts) | "
+                f"Milan {w2['raw_minutes']['B']}m ({w2['after_effort_score']['B']} effort pts)"
             )
             print(
-                f"   Joint Misery: {w2['joint_disutility_before']} -> {w2['joint_disutility_after']} "
-                f"(-{w2['joint_disutility_drop_pct']}%) | Guarantees: {', '.join(w2['mathematical_guarantees'])}"
+                f"   Joint Effort: {w2['joint_effort_before']} -> {w2['joint_effort_after']} "
+                f"(-{w2['joint_effort_drop_pct']}%) | Guarantees: {', '.join(w2['mathematical_guarantees'])}"
             )
 
             # 4. Independent Joy Jar & Random 6-Slice Spinning Wheel

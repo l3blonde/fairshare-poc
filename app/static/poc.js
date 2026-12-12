@@ -1,4 +1,10 @@
-const STEPS = ["1. Rooms & Chores", "2. Week 1 Split", "3. Your Feedback", "4. Partner's Feedback", "5. Week 2 Plan"];
+const STEP_META = [
+  ["CHOOSE CHORES", '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8.5 12.2l2.4 2.5L15.8 9.5"/></svg>'],
+  ["WEEK 1", '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="5" width="7" height="14" rx="2"/><rect x="13" y="5" width="7" height="14" rx="2"/></svg>'],
+  ["YOUR INPUT", '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="8"/><circle cx="9.5" cy="10" r="1" fill="currentColor"/><circle cx="14.5" cy="10" r="1" fill="currentColor"/><path d="M9 14.2c.8 1.1 1.9 1.6 3 1.6s2.2-.5 3-1.6"/></svg>'],
+  ["PARTNER'S INPUT", '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="8"/><circle cx="9.5" cy="10" r="1" fill="currentColor"/><circle cx="14.5" cy="10" r="1" fill="currentColor"/><path d="M9 14.2c.8 1.1 1.9 1.6 3 1.6s2.2-.5 3-1.6"/></svg>'],
+  ["WEEK 2 PLAN", '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="8"/><path d="M12 4v8h8"/></svg>'],
+];
 const PRIORITY_ROOMS = ["Whole Home", "Kitchen", "Bathroom", "Bedroom", "Laundry"];
 const MULT = { enjoy: 0.7, like: 0.85, neutral: 1.0, rather_skip: 1.15, dislike: 1.3 };
 const VIBES = [
@@ -13,10 +19,9 @@ const emaPreview = (oldM, actualM) => Math.max(5, Math.round(0.7 * oldM + 0.3 * 
 const state = {
   step: 1,
   catalog: null,
-  perRoom: 2,
   selectedRooms: new Set(PRIORITY_ROOMS),
   selectedIds: new Set(),
-  expandedRooms: new Set(["Kitchen"]),
+  expandedRooms: new Set(),
   starterPlan: null,
   feedbackA: {},
   feedbackB: {},
@@ -48,31 +53,27 @@ function orderedRooms() {
   return [...PRIORITY_ROOMS.filter((r) => all.includes(r)), ...all.filter((r) => !PRIORITY_ROOMS.includes(r))];
 }
 
-function selectTopForRoom(room, perRoom) {
-  return (state.catalog.by_room[room] || []).filter((c) => c.classification === "recurring").slice(0, perRoom).map((c) => c.id);
-}
-
-function applyRoomPreset(perRoom) {
-  state.perRoom = perRoom;
-  if (state.selectedRooms.size === 0) state.selectedRooms = new Set(PRIORITY_ROOMS);
+function selectDefaultChores() {
   state.selectedIds.clear();
   for (const room of state.selectedRooms) {
-    for (const id of selectTopForRoom(room, perRoom)) state.selectedIds.add(id);
+    const recurring = (state.catalog.by_room[room] || []).filter((c) => c.classification === "recurring");
+    for (const c of recurring.slice(0, 2)) state.selectedIds.add(c.id);
   }
 }
 
 function toggleRoom(room, checked) {
+  const items = state.catalog.by_room[room] || [];
   if (checked) {
     state.selectedRooms.add(room);
-    for (const id of selectTopForRoom(room, state.perRoom)) state.selectedIds.add(id);
+    for (const c of items.filter((i) => i.classification === "recurring").slice(0, 2)) state.selectedIds.add(c.id);
   } else {
     state.selectedRooms.delete(room);
-    for (const c of state.catalog.by_room[room] || []) state.selectedIds.delete(c.id);
+    for (const c of items) state.selectedIds.delete(c.id);
   }
 }
 
-function introHtml(title, desc, formula) {
-  return `<div class="step-intro"><div class="step-title">${esc(title)}</div><div class="step-desc">${esc(desc)}</div><div class="formula-bar">${esc(formula)}</div></div>`;
+function promptHtml(title, sub = "") {
+  return `<div class="prompt-box"><h2 class="prompt-title">${esc(title)}</h2>${sub ? `<div class="prompt-sub">${esc(sub)}</div>` : ""}</div>`;
 }
 
 function slicedPieSvg(pct, fill) {
@@ -108,11 +109,11 @@ function compareColsHtml(left, right) {
 
 function renderStepper() {
   const nav = $("stepper");
-  nav.innerHTML = STEPS.map((label, i) => {
+  nav.innerHTML = STEP_META.map(([label, icon], i) => {
     const n = i + 1;
     const cls = n === state.step ? "active" : n < state.step ? "done" : "";
     const disabled = (n >= 2 && !state.starterPlan) || (n === 5 && !state.rebalance);
-    return `<button class="step-tab ${cls}" data-step="${n}" ${disabled ? "disabled" : ""}>${label}</button>`;
+    return `<button class="step-tab ${cls}" data-step="${n}" ${disabled ? "disabled" : ""}><span>${label}</span>${icon}</button>`;
   }).join("");
   nav.querySelectorAll("button").forEach((b) => (b.onclick = () => { state.step = Number(b.dataset.step); render(); }));
 }
@@ -129,34 +130,24 @@ function renderStep1() {
     const checked = state.selectedRooms.has(room) || count > 0;
     const open = state.expandedRooms.has(room);
     const listHtml = items.map((c) => {
-      const wk = Math.round(c.estimated_minutes * c.weekly_occurrences);
-      return `<label class="chore-check"><span><input type="checkbox" data-cid="${c.id}" data-croom="${esc(room)}" ${state.selectedIds.has(c.id) ? "checked" : ""} /> ${esc(c.name)}</span><span class="meta">${c.frequency} · ${c.estimated_minutes}m (${wk}m/wk) · ${c.hetus_code}</span></label>`;
+      const isOn = state.selectedIds.has(c.id);
+      return `<label class="chore-check ${isOn ? "checked" : ""}"><span class="chore-left"><input type="checkbox" data-cid="${c.id}" data-croom="${esc(room)}" ${isOn ? "checked" : ""} />${esc(c.name)}</span><span class="meta">${c.frequency} · ${c.estimated_minutes}m</span></label>`;
     }).join("");
+    const badge = count > 0 ? `<span class="count-pill on">${count}</span>` : "";
     return `
       <div class="room-box">
         <div class="room-head" data-room="${esc(room)}">
           <label class="room-check-wrap" data-stop="1"><input type="checkbox" data-room-toggle="${esc(room)}" ${checked ? "checked" : ""} /><span class="room-left">${esc(room)}</span></label>
-          <span class="meta">${count}/${items.length} ${open ? "▲" : "▼"}</span>
+          <span class="room-right">${badge}<span class="chevron">${open ? "⌃" : "⌄"}</span></span>
         </div>
         <div class="room-body ${open ? "" : "hidden"}">${listHtml}</div>
       </div>`;
   }).join("");
 
   $("step-view").innerHTML = `
-    ${introHtml("Step 1 · Pick your rooms & chores", "Choose your rooms and review the suggested chores. Homeance estimates the weekly workload based on time and frequency.", "Workload = estimated_minutes × weekly_occurrences (Eurostat HETUS BE 2010 priors)")}
-    <div class="card">
-      <div class="row-between" style="margin-bottom:10px">
-        <div><strong>Rooms</strong> <span class="meta">(${state.selectedRooms.size} rooms · ${state.selectedIds.size} chores · ${totalMin} min/wk)</span></div>
-        <div class="top-actions">
-          <button type="button" class="btn btn-sm ${state.perRoom === 2 ? "active" : ""}" id="preset-2">Top 2 / room</button>
-          <button type="button" class="btn btn-sm ${state.perRoom === 4 ? "active" : ""}" id="preset-4">Top 4 / room</button>
-        </div>
-      </div>
-      ${roomsHtml}
-    </div>`;
+    ${promptHtml("First, choose your rooms and chores to be shared.", `${state.selectedRooms.size} rooms · ${state.selectedIds.size} chores · ${totalMin} min/wk (Eurostat BE 2010)`)}
+    <div class="room-list">${roomsHtml}</div>`;
 
-  $("preset-2").onclick = () => { applyRoomPreset(2); render(); };
-  $("preset-4").onclick = () => { applyRoomPreset(4); render(); };
   document.querySelectorAll("[data-stop]").forEach((el) => (el.onclick = (e) => e.stopPropagation()));
   document.querySelectorAll("input[data-room-toggle]").forEach((cb) => { cb.onchange = () => { toggleRoom(cb.dataset.roomToggle, cb.checked); render(); }; });
   document.querySelectorAll(".room-head").forEach((el) => {
@@ -175,7 +166,7 @@ function renderStep1() {
       render();
     };
   });
-  $("next-btn").textContent = "Create Week 1 Plan";
+  $("next-btn").textContent = "Next";
 }
 
 function renderStep2() {
@@ -188,48 +179,55 @@ function renderStep2() {
   }).join("");
 
   $("step-view").innerHTML = `
-    ${introHtml("Step 2 · Split the chores", "Homeance creates your Week 1 plan, splitting the workload as evenly as possible (50/50), starting with the longest chores.", "50/50 split by weekly minutes")}
+    ${promptHtml("Next, confirm your Week 1 split.", "50/50 split by weekly minutes, longest chores first.")}
     <div class="card">${splitBarHtml(wp.raw_minutes_a, wp.raw_minutes_b)}</div>
     ${compareColsHtml(
       { title: `You · ${wp.raw_minutes_a} min`, pct: pctA, pills: pillList("A", "pill-a") },
       { title: `Partner · ${wp.raw_minutes_b} min`, pct: 100 - pctA, pills: pillList("B", "pill-b") }
     )}`;
-  $("next-btn").textContent = "Next: Your Feedback";
+  $("next-btn").textContent = "Next";
 }
 
 function renderFeedbackStep(slot, storeMap) {
+  const ticks = [1, 15, 30, 45, 60];
   const cards = state.starterPlan.chores.map((c) => {
     const fb = (storeMap[c.id] ||= { vibe: "neutral", minutes: c.estimated_minutes, skipped: false });
     const ema = emaPreview(c.estimated_minutes, fb.minutes);
     const minText = fb.minutes === c.estimated_minutes ? `${fb.minutes}m (prior)` : `${fb.minutes}m → EMA ${ema}m`;
+    const tickHtml = ticks.map((m) => `<button type="button" class="tick-btn" data-snap="${c.id}:${m}" ${fb.skipped ? "disabled" : ""}>${m}m</button>`).join("");
     return `
       <div class="fb-card">
         <div class="row-between"><strong>${esc(c.name)} <span class="meta">(${esc(c.room_name)} · ${c.frequency})</span></strong><label class="meta"><input type="checkbox" data-skip="${c.id}" ${fb.skipped ? "checked" : ""} /> Skip (keep ${c.estimated_minutes}m)</label></div>
         <div class="vibe-group">${VIBES.map(([v, lbl, mult]) => `<button type="button" class="vibe-btn ${fb.vibe === v && !fb.skipped ? "active" : ""}" data-vibe="${c.id}:${v}" ${fb.skipped ? "disabled" : ""}><img class="vibe-face" src="/static/vibes/${v}.svg" alt="${lbl}" /><span>${lbl}</span><span class="meta">${mult}</span></button>`).join("")}</div>
-        <div class="slider-row"><span class="meta">Actual time (Eurostat ${c.estimated_minutes}m):</span><input type="range" min="5" max="60" step="5" value="${fb.minutes}" data-min="${c.id}" data-old="${c.estimated_minutes}" ${fb.skipped ? "disabled" : ""} /><span class="meta" id="min-lbl-${c.id}">${minText}</span></div>
+        <div class="slider-row"><span class="meta" style="padding-top:3px">Actual time (prior ${c.estimated_minutes}m):</span><div class="slider-wrap"><input type="range" min="1" max="60" step="1" value="${fb.minutes}" data-min="${c.id}" data-old="${c.estimated_minutes}" ${fb.skipped ? "disabled" : ""} /><div class="slider-ticks">${tickHtml}</div></div><span class="meta" style="padding-top:3px" id="min-lbl-${c.id}">${minText}</span></div>
       </div>`;
   }).join("");
 
   const intro = slot === "A"
-    ? introHtml("Step 3 · You share your feedback", "Log how long each chore took (EMA updates the prior) and tap how you felt. Ticking Skip keeps the prior time unchanged.", "Your Feedback · EMA = 0.7×old + 0.3×actual (skip keeps prior) · Disutility = weekly_min × vibe_mult")
-    : introHtml("Step 4 · Your partner shares feedback", "They do the same, helping Homeance understand everyone's real time and preferences.", "Partner's Feedback · EMA = 0.7×old + 0.3×actual (skip keeps prior) · Disutility = weekly_min × vibe_mult");
+    ? promptHtml("Now, share your feedback.", "EMA = 0.7×old + 0.3×actual · Ticking Skip keeps the prior time.")
+    : promptHtml("Next, add your partner's feedback.", "EMA = 0.7×old + 0.3×actual · Optional Busy Week below.");
 
   const busyHtml = slot === "B" ? `
     <div class="card row-between">
-      <div><strong>Busy Week for Partner?</strong> <span class="meta">(105m vs 175m capacity → 62.5% / 37.5% weights)</span></div>
+      <div><strong>Busy Week for Partner?</strong> <span class="meta">(105m vs 175m capacity → 62.5% / 37.5%)</span></div>
       <label class="btn btn-sm ${state.busyB ? "active" : ""}"><input type="checkbox" id="busy-b" ${state.busyB ? "checked" : ""} style="display:none" /> ${state.busyB ? "Busy Week ON" : "Normal Week"}</label>
     </div>` : "";
 
-  $("step-view").innerHTML = `${intro}${busyHtml}<div class="card">${cards}</div>`;
+  $("step-view").innerHTML = `${intro}${busyHtml}<div>${cards}</div>`;
   document.querySelectorAll("[data-vibe]").forEach((b) => (b.onclick = () => { const [id, v] = b.dataset.vibe.split(":"); storeMap[id].vibe = v; render(); }));
   document.querySelectorAll("[data-min]").forEach((r) => (r.oninput = () => {
     const val = Number(r.value), oldM = Number(r.dataset.old);
     storeMap[r.dataset.min].minutes = val;
     $(`min-lbl-${r.dataset.min}`).textContent = val === oldM ? `${val}m (prior)` : `${val}m → EMA ${emaPreview(oldM, val)}m`;
   }));
+  document.querySelectorAll("[data-snap]").forEach((b) => (b.onclick = () => {
+    const [id, m] = b.dataset.snap.split(":");
+    storeMap[id].minutes = Number(m);
+    render();
+  }));
   document.querySelectorAll("[data-skip]").forEach((c) => (c.onchange = () => { storeMap[c.dataset.skip].skipped = c.checked; render(); }));
   if ($("busy-b")) $("busy-b").onchange = (e) => { state.busyB = e.target.checked; render(); };
-  $("next-btn").textContent = slot === "A" ? "Next: Partner's Feedback" : "Rebalance Week 2";
+  $("next-btn").textContent = slot === "A" ? "Next" : "Rebalance Week 2";
 }
 
 function renderStep5() {
@@ -240,7 +238,7 @@ function renderStep5() {
   const pills = (slot, cls) => r.assignments.filter((a) => a.assigned_to === slot).map((a) => {
     const changed = prevOwner[a.chore_id] && prevOwner[a.chore_id] !== a.assigned_to;
     const tag = a.rotated ? `<span class="badge badge-dark">ROTATED</span>` : changed ? `<span class="badge">CHANGED</span>` : "";
-    return `<div class="pill ${cls}"><span>${esc(a.name)} ${tag}</span><span class="meta">${a.disutility_for_assignee}d</span></div>`;
+    return `<div class="pill ${cls}"><span>${esc(a.name)} ${tag}</span><span class="meta">${a.effort_score} pts</span></div>`;
   }).join("");
 
   const rows = r.assignments.map((a) => {
@@ -253,20 +251,19 @@ function renderStep5() {
     .join("");
 
   $("step-view").innerHTML = `
-    ${introHtml("Step 5 · Build a fairer Week 2 plan", "Homeance uses everyone's feedback to rebalance the chores, aiming for a fair outcome that respects individual preferences.", "Kajibuntan Discrete Adjusted Winner · Sort by d_A / d_B → slide cut → WEF1 + Pareto Optimal in O(n log n)")}
+    ${promptHtml("Finally, see your fairer Week 2 plan.", "Rebalanced with Kajibuntan (WEF1) to cut total perceived effort.")}
     <div class="grid-3" style="margin-bottom:14px">
-      <div class="stat-card"><div class="stat-label">Joint Misery</div><div class="stat-val">${r.joint_disutility_before} → ${r.joint_disutility_after}</div><div class="meta">-${r.joint_disutility_drop_pct}%</div><div class="stat-hint">Total perceived burden (min × vibe). Lower means less friction.</div></div>
-      <div class="stat-card"><div class="stat-label">Minute Split</div><div class="stat-val">${r.raw_minute_split_pct.A}% / ${r.raw_minute_split_pct.B}%</div><div class="meta">${r.raw_minutes.A}m vs ${r.raw_minutes.B}m</div><div class="stat-hint">Actual weekly chore minutes assigned to You vs Partner.</div></div>
-      <div class="stat-card"><div class="stat-label">Fairness Proof</div><div class="stat-val">${r.is_wef1 ? "WEF1 ✓" : "WEF1 ✗"} · ${r.is_pareto_optimal ? "PO ✓" : "PO ✗"}</div><div class="meta">${r.solver_type}</div><div class="stat-hint">WEF1: fair within 1 chore. PO: no swap helps both partners.</div></div>
+      <div class="stat-card"><div class="stat-label">Joint Effort</div><div class="stat-val">${r.joint_effort_before} → ${r.joint_effort_after}</div><div class="meta">-${r.joint_effort_drop_pct}%</div></div>
+      <div class="stat-card"><div class="stat-label">Minute Split</div><div class="stat-val">${r.raw_minute_split_pct.A}% / ${r.raw_minute_split_pct.B}%</div><div class="meta">${r.raw_minutes.A}m vs ${r.raw_minutes.B}m</div></div>
+      <div class="stat-card"><div class="stat-label">Fairness Proof</div><div class="stat-val">${r.is_wef1 ? "WEF1 ✓" : "WEF1 ✗"} · ${r.is_pareto_optimal ? "PO ✓" : "PO ✗"}</div><div class="meta">Kajibuntan WEF1</div></div>
     </div>
     <div class="card">${splitBarHtml(r.raw_minutes.A, r.raw_minutes.B)}</div>
     ${compareColsHtml(
-      { title: `You · ${r.after_disutility.A} disutility`, pct: r.raw_minute_split_pct.A, pills: pills("A", "pill-a") },
-      { title: `Partner · ${r.after_disutility.B} disutility`, pct: r.raw_minute_split_pct.B, pills: pills("B", "pill-b") }
+      { title: `You · ${r.after_effort_score.A} effort pts`, pct: r.raw_minute_split_pct.A, pills: pills("A", "pill-a") },
+      { title: `Partner · ${r.after_effort_score.B} effort pts`, pct: r.raw_minute_split_pct.B, pills: pills("B", "pill-b") }
     )}
     <details class="card">
-      <summary style="cursor:pointer;font-weight:600">Show Math Breakdown Table (Sorted by Kajibuntan Ratio d_A / d_B)</summary>
-      <div class="stat-hint" style="margin-top:8px">Ratio &lt; 1 means You mind the chore less; Ratio &gt; 1 means Partner minds it less. Kajibuntan cuts this sorted list for a WEF1 + PO split.</div>
+      <summary style="cursor:pointer;font-weight:600">Show Math Breakdown Table (Sorted by Ratio d_A / d_B)</summary>
       <table><thead><tr><th>Chore</th><th>Wk Min</th><th>You</th><th>Partner</th><th>d_A</th><th>d_B</th><th>d_A/d_B</th><th>Owner</th></tr></thead><tbody>${rows}</tbody></table>
     </details>`;
   $("next-btn").textContent = "Start Over";
@@ -325,7 +322,7 @@ function render() {
 async function init() {
   try {
     state.catalog = await api("/api/chores/templates");
-    applyRoomPreset(2);
+    selectDefaultChores();
     render();
   } catch (err) {
     showError(err.message);
@@ -336,8 +333,8 @@ $("back-btn").onclick = () => { if (state.step > 1) { state.step--; render(); } 
 $("next-btn").onclick = handleNext;
 $("reset-btn").onclick = async () => {
   await api("/api/dev/reset", { method: "POST" }).catch(() => {});
-  state.starterPlan = null; state.rebalance = null; state.selectedRooms = new Set(PRIORITY_ROOMS); state.step = 1;
-  applyRoomPreset(2); render();
+  state.starterPlan = null; state.rebalance = null; state.selectedRooms = new Set(PRIORITY_ROOMS); state.expandedRooms = new Set(); state.step = 1;
+  selectDefaultChores(); render();
 };
 
 init();
