@@ -46,6 +46,7 @@ function showError(msg) {
   const box = $("error-box");
   box.style.display = msg ? "block" : "none";
   box.textContent = msg || "";
+  if (msg) window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
 function orderedRooms() {
@@ -269,19 +270,14 @@ function renderStep5() {
   $("next-btn").textContent = "Start Over";
 }
 
-async function submitFeedback(slot, map) {
-  for (const c of state.starterPlan.chores) {
-    const fb = map[c.id];
-    if (fb) await send("POST", `/api/chores/${c.id}/complete`, { partner_slot: slot, actual_minutes: fb.minutes, vibe_rating: fb.vibe, skipped: fb.skipped });
-  }
-}
-
 async function handleNext() {
   showError("");
   const btn = $("next-btn");
+  const prevLabel = btn.textContent;
   btn.disabled = true;
   try {
     if (state.step === 1) {
+      btn.textContent = "Building split...";
       const selected_chores = [...state.selectedIds].map((id) => ({ template_id: id }));
       const rooms = [...new Set(state.catalog.catalogue.filter((c) => state.selectedIds.has(c.id)).map((c) => c.room_name))];
       state.starterPlan = await send("POST", "/api/fairshare/starter-plan", { household_name: "Homeance", partners: [{ name: "You" }, { name: "Partner" }], rooms, selected_chores });
@@ -289,20 +285,51 @@ async function handleNext() {
     } else if (state.step === 2) {
       state.step = 3;
     } else if (state.step === 3) {
-      await submitFeedback("A", state.feedbackA);
       state.step = 4;
     } else if (state.step === 4) {
-      await submitFeedback("B", state.feedbackB);
-      await send("PATCH", `/api/partners/${state.starterPlan.partners[1].id}/availability`, { weekly_available_minutes: state.busyB ? 105 : 175, busy_week: state.busyB });
-      const hid = state.starterPlan.household.id;
-      state.rebalance = await send("POST", "/api/fairshare/rebalance", { household_id: hid, target_week: 2, action: "apply_from_week_2", persist: true });
-      state.snapshot = await api(`/api/households/${hid}`);
+      btn.textContent = "Rebalancing...";
+      const inlineChores = state.starterPlan.chores.map((c) => {
+        const fbA = state.feedbackA[c.id];
+        const fbB = state.feedbackB[c.id];
+        return {
+          id: c.id,
+          name: c.name,
+          room_name: c.room_name,
+          minutes: c.estimated_minutes,
+          weekly_occurrences: c.weekly_occurrences,
+          vibe_a: "neutral",
+          vibe_b: "neutral",
+          last_owner: c.assigned_slot || "A",
+          scheduled_days: c.scheduled_days || [],
+          feedback: {
+            partner_a: fbA ? { actual_minutes: fbA.minutes, vibe: fbA.vibe, skipped: fbA.skipped } : null,
+            partner_b: fbB ? { actual_minutes: fbB.minutes, vibe: fbB.vibe, skipped: fbB.skipped } : null,
+          },
+        };
+      });
+      state.rebalance = await send("POST", "/api/fairshare/rebalance", {
+        target_week: 2,
+        action: "apply_from_week_2",
+        persist: false,
+        partner_a: { name: "You", weekly_available_minutes: 175 },
+        partner_b: { name: "Partner", weekly_available_minutes: state.busyB ? 105 : 175 },
+        chores: inlineChores,
+      });
+      state.snapshot = {
+        chores: inlineChores.map((c) => ({
+          id: c.id,
+          vibe_partner_a: c.feedback.partner_a && !c.feedback.partner_a.skipped ? c.feedback.partner_a.vibe : "neutral",
+          vibe_partner_b: c.feedback.partner_b && !c.feedback.partner_b.skipped ? c.feedback.partner_b.vibe : "neutral",
+        })),
+      };
       state.step = 5;
     } else {
       state.step = 1;
     }
     render();
+    window.scrollTo({ top: 0, behavior: "smooth" });
   } catch (err) {
+    btn.textContent = prevLabel;
     showError(err.message);
   } finally {
     btn.disabled = false;
