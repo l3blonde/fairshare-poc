@@ -5,7 +5,7 @@ Python + FastAPI + SQLite backend for our Homeance FairShare chore division POC.
 It handles the 4-step household flow:
 1. Seed chore durations from our Eurostat HETUS (`tus_00age` 2010) room catalogue
 2. Generate a Week-1 50/50 split by weekly minutes
-3. Collect completion feedback (actual minutes + Enjoy / Like / Dislike) and update durations with EMA
+3. Collect completion feedback (actual minutes + Enjoy it / Like it / Neutral / Rather skip it / Dislike it) and update durations with EMA
 4. Rebalance Week 2 with our Kajibuntan WEF1 solver to minimise total effort and rotate disliked chores.
 
 ---

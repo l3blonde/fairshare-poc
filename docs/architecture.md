@@ -51,7 +51,7 @@ erDiagram
 - `HOUSEHOLDS` — The couple's shared home, current week.
 - `PARTNERS` — Partner A and Partner B, their available minutes, and active weekdays.
 - `ROOMS` — Active rooms selected for the home (e.g. Kitchen, Bathroom, Bedroom).
-- `CHORES` — Chore tasks, duration, frequency, current owner, and Enjoy / Like / Dislike ratings.
+- `CHORES` — Chore tasks, duration, frequency, current owner, and Enjoy it / Like it / Neutral / Rather skip it / Dislike it ratings.
 - `CHORE_COMPLETIONS` — Log of done or skipped chores and real minutes spent (used for EMA).
 - `WEEKLY_PLANS` — Saved Week 1 and Week 2+ split results (minutes, effort, and WEF1 check).
 - `REWARD_OFFERS` — Shared Joy Jar rewards for the 6-slice spinning wheel.

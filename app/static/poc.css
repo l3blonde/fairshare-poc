@@ -70,7 +70,12 @@ body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--s
 .badge-dark { background: var(--ink); color: #FFFFFF; }
 
 .fb-card { border: 1px solid var(--border); border-radius: 10px; padding: 12px; margin-bottom: 10px; }
-.vibe-group { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 8px 0; }
+.vibe-group { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; margin: 10px 0; }
+.vibe-btn { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 4px; border: 1px solid var(--border-strong); background: #FFFFFF; color: var(--ink); border-radius: 8px; font-size: 11px; font-weight: 600; cursor: pointer; text-align: center; }
+.vibe-btn:hover { border-color: var(--ink); }
+.vibe-btn.active { border: 2px solid var(--ink); background: var(--muted-bg); }
+.vibe-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.vibe-face { width: 38px; height: 38px; display: block; }
 .slider-row { display: flex; align-items: center; gap: 10px; }
 .slider-row input[type="range"] { flex: 1; }
 
@@ -88,6 +93,7 @@ body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--s
 
 @media (max-width: 640px) {
   .grid-2, .grid-3, .compare-cols, .room-body { grid-template-columns: 1fr; }
+  .vibe-group { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .step-tab { font-size: 11px; padding: 6px 3px; }
 }
 

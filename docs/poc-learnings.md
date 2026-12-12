@@ -1,33 +1,48 @@
 # Homeance: POC Challenges, 2026 Tech Research & Learnings
 
-## 1. The Product Promise & POC Challenge
+## 1. What is Homeance?
 
-Most chore apps get deleted pretty quickly because setting them up feels like another chore on the list. Couples end up spending twenty minutes typing in tasks, guessing how long everything takes, and still arguing about who did more. That is the exact problem Homeance wants to fix:
+Homeance is a fair-sharing household chore app for romantic partners living together, making it easier to organize chores, balance responsibilities and spend more time together. With Homeance, couples can:
+1. **Share the Load**: Both partners add household chores and set their preferences. Homeance brings everything together to create an adaptive weekly plan that works for both.
+2. **Find a Fair Split**: Fairness is what both partners agree works best for them, not necessarily a 50/50 split. Balance chores around time, schedules, availability, effort and preferences. Swap tasks whenever plans change.
+3. **Celebrate Together**: Turn shared effort into shared rewards, not competition. Track progress, work towards common goals and fill the Joy Jar with achievements. From a cosy date night to a meal-kit treat, celebrate everyday teamwork together.
 
-> **Less mental load, fewer arguments and better rewards with almost no setup and privacy built in.**
-> Start with a fair 50/50 split, then use an intelligent fairness algorithm to balance chores based on time, effort, and personal preferences.
+## 2. The Product Promise & POC Challenge
+
+Building Homeance has been a fun challenge because we're solving a problem many couples face at home: sharing household chores without turning everyday tasks into arguments. We want to make things fairer, reduce mental load and give couples more fun time together. But there are a few challenges we encountered along the way.
+
+Getting a fair chore split isn't as simple as counting tasks. Some chores take five minutes, while others need much more time and effort whilst the mental load of remembering, planning and orgnizing everything is often goes unnoticed. Even when chores are physically shared, one partner may still carry most of the mental load. We needed an intelligent system that can help to solve it. We first explored using LLMs, but quickly realised that geenrating suggestions isn't the same as calculating a consistent and fair result. So we started building our own weighted algorithm.
+
+When we tested our idea with users, we wanted to find out how could we make the user experience simpler with less input. No one wants to spend 20 mins adding chores, guessing how long everything takes and filling in long forms. Our research showed that most chore apps get deleted pretty quickly because setting them up and managing them feels like another chore on the list. Our main challenge was to make Homeance collect only the information it needs, ask less question, learn passively and turn all collected data into a useful weekly plan.
+
 > **Less inputs. Less admin. More fairness. More time together.**
 
-Our technical challenge in Sprint 5 was proving we can actually deliver on this promise to reduce arguments whilst also using 2026 technology trends, without turning a calm household app into a messy app or forcing couples to set up everything by hand on Day 1.
+Lastly, we wanted to explore new technologies and 2026 trends. We decided to start with a simple 50/50 split in Week 1, then use an intelligent FairShare algorithm to learn from users over time and balance chores based on time, effort, and personal preferences. The challenge was to make the experience smarter without turning a calm household app into a complicated one or forcing couples to set everything up by hand on Day 1.
+
 
 ![Clear Problem and 2026 Tech Trends](images/problem-and-goal.jpg)
 
-## 2. 2026 Technologies We Researched
+## 3. 2026 Technologies We Researched
 
-We looked at emerging trends from the *Gartner Top Strategic Technology Trends 2026* report and tested each one against a simple question: does it actually reduce mental load at home or is it just another extra hype?
+We explored several new technologies from the *Gartner Top Strategic Technology Trends 2026* report and and asked one simple question: which ones actually make life easier for couples, and which ones would just add more complexity?
 
-- **Mathematical Optimisation (Chosen for POC):** Instead of guessing or using AI, we built Homeance around computational social choice:
-  - **Kajibuntan Weighted Envy-Freeness up to One Chore (WEF1):** A fair division algorithm that lines chores up by how much each person minds them and finds a balanced split where neither partner wants to trade lists after ignoring at most one chore, even if someone has a busy week.
-  - **Exponential Moving Average (EMA):** A simple smart memory time-learning formula (`70% old estimate + 30% actual time`) that remembers past times and gently blends in each new completion. So Homeance learns couples' home automatically without questions, with zero Machine Learning, zero LLMs, zero API costs and full privacy according to GDPR rules. 
-  - **Eurostat Harmonised European Time Use Surveys (HETUS) Belgium 2024 (`tus_00age`):** Official Belgian time-use statistics that pre-fill realistic chore durations on Day 1 so couples do not have to guess from scratch.
-  Together it runs in under a millisecond, keeps household data private and needs almost zero setup.
-- **Cooperative Gamification (Chosen for POC):** Instead of turning housework into a competitive scoreboard, our Joy Jar and Spinning Wheel rewards make couples work together towards shared rewards rather than making couples compete with each other as other apps do.
-- **Generative UI (Not Selected):** We also looked into this new technology, but it's not needed for our case.
-- **Domain-Specific Language Models (DSLMs) & Multi-Agent Systems (MAS) (Not Selected for v1):** Useful for big enterprise workflows, but way too heavy for a two-person flat where clear maths is faster, cheaper and easier to trust.
+We first considered using an LLM to create a fair chore split, but quickly realized LLMs predicts words rather than doing precise mathematical calculations. Ask them twice and you get two different schedules, plus extra latency, API costs and privacy concerns. So we chose Mathematical Optimisation for our POC and built our own weighted fairness algorithm. 
+
+Under the hood, we read several academic papers, took only the simplest proven ideas and threw away everything couples don't need in our app. So here's what we did:
+- **From Kajibuntan**, we took the core engine: line chores up by who minds them least and slide one dividing cut. 
+- **From Aziz et al. (2022) & Ebadian et al. (2022)**: We took the idea that whole chores can't be cut in half and disliked chores feel heavier than easy ones. In our UX, we mapped this onto 5 simple feeling taps — Enjoy it, Like it, Neutral, Rather skip it, Dislike it — scored as symmetric effort multipliers (0.7 / 0.85 / 1.0 / 1.15 / 1.3).
+- **From Eurostat (HETUS Belgium):* we took chores names and their estimated average duration, but it is not household's real speed
+- **From Brown (1956)**, we took Exponential Moving Average (EMA), a simple smart memory with zero AI (70% old + 30% actual time ) to smoothly adapt each chore's duration to a home's real speed without overreacting to one unusual day. In simple terms, if vacuuming usually takes 20 mins and one weired Sunday it took 50 min as you spilled flour everywhere, EMA trusts your past history (70%) more than one weird day (30%), so one crazy day can't ruin next week's plan.
+- **From Wu, Zhang & Zhou(2023)*, we took WEF1 availability weights so the split stays mathematically fair even during a Busy or Vacation Week. For chores both partners hate, we automatically do rotations every week so nobody gets stuck with the worst job twice in a row.
+- **We threw away**: heavy enterprise solvers and complex multi-person algorithms.
+
+Alongside that, we chose Cooperative Gamification. Instead of making couples compete, our Joy Jar and Spinning Wheel turn shared progress into shared rewards they can enjoy together.
+
+Ultimately, though, the biggest achievement was finding the right technology for the actual problem. We also explored Physical AI, Domain-Specific Language Models, Multi-Agent Systems, and Generative UI, and deliberately left them out because they added unnecessary complexity. Good technology should make the user experience simpler with less friction, not give couples another thing to manage. Technology should solve real problems, not just be fashionable.
 
 ![2026 Technology Trends Comparison](images/technology-trends.jpg)
 
-## 3. How We Divided the Technical Work
+## 4. How We Divided the Technical Work
 
 To cover everything cleanly in two weeks, we split the technical design and POC across the team:
 
@@ -41,7 +56,7 @@ To cover everything cleanly in two weeks, we split the technical design and POC 
 
 ![Architecture Details and Decisions](images/architecture-decisions.jpg)
 
-## 4. POC Results & Learnings
+## 5. POC Results & Learnings
 
 ### What worked well
 
@@ -49,9 +64,9 @@ Building a small POC first was a great call. Testing every endpoint live in Swag
 
 Best of all, Kajibuntan actually worked! Belgian Eurostat data gave us realistic chores straight away on Day 1, EMA smoothly learned real chore times from Week 1 feedback, and Kajibuntan swapped disliked tasks and rotated chores both partners hate so Week 2 genuinely felt fairer and lighter for everyone.
 
-### What was the hardest part during the POC (needs more attention later)
+### What was the hardest part during the POC 
 
-The trickiest part wasn't running the maths, it was explaining it simply. No couple wants to look at words like "disutility" or "Kajibuntan" after a long day at work. Turning `Enjoy 0.7x / Like 1.0x / Dislike 1.3x`, EMA memory and Kajibuntan into calm, plain English cards that couples immediately understand and trust still needs more UX work.
+The trickiest part wasn't running the maths, it was explaining it simply. No couple wants to look at words like "disutility" or "Kajibuntan" after a long day at work. Turning `Enjoy it 0.7x / Like it 0.85x / Neutral 1.0x / Rather skip it 1.15x / Dislike it 1.3x`, EMA memory and Kajibuntan into calm, plain English cards that couples immediately understand and trust still needs more UX work.
 
 Free hosting also came with real limits. Render Free sleeps when idle and pauses background jobs, while Vercel has no always-on background loop and needs scheduled triggers for automatic weekly plans. Building in Python and FastAPI was also great for learning clean architecture, though it showed us that keeping a small team split across two backend languages slows everyone down.
 

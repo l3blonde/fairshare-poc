@@ -5,7 +5,7 @@ from uuid import uuid4
 
 from pydantic import BaseModel, BeforeValidator, Field
 
-Vibe = Literal["enjoy", "like", "dislike"]
+Vibe = Literal["enjoy", "like", "neutral", "rather_skip", "dislike"]
 FrequencyValue = Literal["daily", "weekly", "biweekly", "monthly", "one_off"]
 ChoreClassification = Literal["recurring", "one_off"]
 SwapStatus = Literal["none", "pending"]
@@ -47,8 +47,10 @@ Frequency = Annotated[FrequencyValue, BeforeValidator(_coerce_frequency)]
 
 
 def normalize_vibe(value: Optional[str]) -> Vibe:
-    raw = str(value or "").strip().lower()
-    return raw if raw in ("enjoy", "dislike") else "like"  # type: ignore[return-value]
+    raw = str(value or "").strip().lower().replace("-", "_").replace(" ", "_")
+    aliases = {"enjoy_it": "enjoy", "like_it": "like", "rather_skip_it": "rather_skip", "dislike_it": "dislike"}
+    raw = aliases.get(raw, raw)
+    return raw if raw in ("enjoy", "like", "neutral", "rather_skip", "dislike") else "neutral"  # type: ignore[return-value]
 
 
 def frequency_to_weekly_occurrences(frequency: Frequency) -> float:

@@ -46,7 +46,7 @@ from app.services.planner_helpers import (
 
 HEURISTIC_NOTES = [
     "EMA duration smoothing (0.7 * old + 0.3 * actual, min 5m; unchanged if skipped)",
-    "Vibe effort multipliers (enjoy=0.7, like=1.0, dislike=1.3)",
+    "Vibe effort multipliers (enjoy=0.7, like=0.85, neutral=1.0, rather_skip=1.15, dislike=1.3)",
     "Mutual-dislike weekly alternation lock",
     "Available-weekday placement",
 ]
@@ -59,8 +59,8 @@ def _chore_to_input(c: Chore, with_vibes: bool = False) -> ChoreInput:
         name=c.name,
         minutes=c.estimated_minutes,
         weekly_occurrences=c.weekly_occurrences,
-        vibe_a=c.vibe_partner_a if with_vibes else "like",
-        vibe_b=c.vibe_partner_b if with_vibes else "like",
+        vibe_a=c.vibe_partner_a if with_vibes else "neutral",
+        vibe_b=c.vibe_partner_b if with_vibes else "neutral",
         last_owner=(c.assigned_slot or c.last_owner) if with_vibes else None,
         room_name=c.room_name,
         scheduled_days=c.scheduled_days,

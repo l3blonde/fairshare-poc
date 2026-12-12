@@ -27,8 +27,8 @@ class Chore(BaseModel):
     scheduled_days: list[str] = Field(default_factory=list)
     estimated_minutes: int = 15
     rotatable: bool = True
-    vibe_partner_a: Vibe = "like"
-    vibe_partner_b: Vibe = "like"
+    vibe_partner_a: Vibe = "neutral"
+    vibe_partner_b: Vibe = "neutral"
     feedback_recorded_a: bool = False
     feedback_recorded_b: bool = False
     last_owner: Optional[PartnerSlot] = None
@@ -60,8 +60,8 @@ class ChoreCreateRequest(BaseModel):
     scheduled_days: list[str] = Field(default_factory=lambda: ["Wednesday"])
     estimated_minutes: int = Field(default=15, ge=5, le=240)
     assigned_slot: PartnerSlot = "A"
-    vibe_partner_a: Vibe = "like"
-    vibe_partner_b: Vibe = "like"
+    vibe_partner_a: Vibe = "neutral"
+    vibe_partner_b: Vibe = "neutral"
     rotatable: bool = True
     source: str = "tap"
 

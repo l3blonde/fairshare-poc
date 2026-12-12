@@ -117,12 +117,12 @@ def build_chore_rationale(
     mult = VIBE_MULT[v_self]
     if rotated and last_owner in ("A", "B"):
         return f"Assigned to {assignee_name} · mutually disliked, rotated fairly from {other_name} last week"
-    if v_self == "enjoy" and v_other == "dislike":
-        return f"Assigned to {assignee_name} · matched {assignee_name}'s positive preference ({mult:g}x) & spared {other_name}'s Dislike (1.3x)"
-    if v_self == "enjoy":
+    if v_self in ("enjoy", "like") and v_other in ("dislike", "rather_skip"):
+        return f"Assigned to {assignee_name} · matched {assignee_name}'s preference ({mult:g}x) & spared {other_name}'s negative rating"
+    if v_self in ("enjoy", "like"):
         return f"Assigned to {assignee_name} · matched {assignee_name}'s preference ({mult:g}x)"
-    if v_other == "dislike":
-        return f"Assigned to {assignee_name} · spared {other_name}'s Dislike (1.3x)"
+    if v_other in ("dislike", "rather_skip"):
+        return f"Assigned to {assignee_name} · spared {other_name}'s negative rating ({VIBE_MULT[v_other]:g}x)"
     if busy_slot is not None and busy_slot != assignee:
         busy_name = name_a if busy_slot == "A" else name_b
         return f"Assigned to {assignee_name} · protects {busy_name}'s Busy Week capacity"

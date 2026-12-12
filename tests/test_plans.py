@@ -66,7 +66,7 @@ def test_week1_starter_plan_rooms_custom_workload_and_hetus_fallback(client: Tes
 
 
 def test_week2_rebalance_actions_and_wef1_math(client: TestClient) -> None:
-    assert VIBE_MULT == {"enjoy": 0.7, "like": 1.0, "dislike": 1.3}
+    assert VIBE_MULT == {"enjoy": 0.7, "like": 0.85, "neutral": 1.0, "rather_skip": 1.15, "dislike": 1.3}
 
     chores_payload = [
         {
@@ -130,9 +130,9 @@ def test_week2_rebalance_actions_and_wef1_math(client: TestClient) -> None:
     assert data["solver_type"] == "kajibuntan_adjusted_winner"
     assert set(data["assigned_A"]) == {"Clean shower", "Vacuum living room", "Wash laundry"}
     assert set(data["assigned_B"]) == {"Wash dishes"}
-    assert data["after_disutility"] == {"A": 66.0, "B": 49.0}
+    assert data["after_disutility"] == {"A": 63.0, "B": 49.0}
     assert data["joint_disutility_before"] == 163.0
-    assert data["joint_disutility_after"] == 115.0
+    assert data["joint_disutility_after"] == 112.0
     assert "Clean shower" in data["rotated_chores"]
 
     shower_out = next(a for a in data["assignments"] if a["name"] == "Clean shower")

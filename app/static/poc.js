@@ -1,7 +1,14 @@
 const STEPS = ["1. Rooms & Chores", "2. Week 1 Split", "3. Your Feedback", "4. Partner's Feedback", "5. Week 2 Plan"];
 const PRIORITY_ROOMS = ["Whole Home", "Kitchen", "Bathroom", "Bedroom", "Laundry"];
-const MULT = { enjoy: 0.7, like: 1.0, dislike: 1.3 };
-const VIBES = [["enjoy", "Enjoy (0.7×)"], ["like", "Like (1.0×)"], ["dislike", "Dislike (1.3×)"]];
+const MULT = { enjoy: 0.7, like: 0.85, neutral: 1.0, rather_skip: 1.15, dislike: 1.3 };
+const VIBES = [
+  ["dislike", "Dislike it", "1.3×"],
+  ["rather_skip", "Rather skip it", "1.15×"],
+  ["neutral", "Neutral", "1.0×"],
+  ["like", "Like it", "0.85×"],
+  ["enjoy", "Enjoy it", "0.7×"],
+];
+const emaPreview = (oldM, actualM) => Math.max(5, Math.round(0.7 * oldM + 0.3 * actualM));
 
 const state = {
   step: 1,
@@ -192,18 +199,20 @@ function renderStep2() {
 
 function renderFeedbackStep(slot, storeMap) {
   const cards = state.starterPlan.chores.map((c) => {
-    const fb = (storeMap[c.id] ||= { vibe: "like", minutes: c.estimated_minutes, skipped: false });
+    const fb = (storeMap[c.id] ||= { vibe: "neutral", minutes: c.estimated_minutes, skipped: false });
+    const ema = emaPreview(c.estimated_minutes, fb.minutes);
+    const minText = fb.minutes === c.estimated_minutes ? `${fb.minutes}m (prior)` : `${fb.minutes}m → EMA ${ema}m`;
     return `
       <div class="fb-card">
-        <div class="row-between"><strong>${esc(c.name)} <span class="meta">(${esc(c.room_name)} · ${c.frequency})</span></strong><label class="meta"><input type="checkbox" data-skip="${c.id}" ${fb.skipped ? "checked" : ""} /> Skip</label></div>
-        <div class="vibe-group">${VIBES.map(([v, lbl]) => `<button type="button" class="btn btn-sm ${fb.vibe === v && !fb.skipped ? "active" : ""}" data-vibe="${c.id}:${v}" ${fb.skipped ? "disabled" : ""}>${lbl}</button>`).join("")}</div>
-        <div class="slider-row"><span class="meta">Actual time:</span><input type="range" min="5" max="60" step="5" value="${fb.minutes}" data-min="${c.id}" ${fb.skipped ? "disabled" : ""} /><span class="meta" id="min-lbl-${c.id}">${fb.minutes}m</span></div>
+        <div class="row-between"><strong>${esc(c.name)} <span class="meta">(${esc(c.room_name)} · ${c.frequency})</span></strong><label class="meta"><input type="checkbox" data-skip="${c.id}" ${fb.skipped ? "checked" : ""} /> Skip (keep ${c.estimated_minutes}m)</label></div>
+        <div class="vibe-group">${VIBES.map(([v, lbl, mult]) => `<button type="button" class="vibe-btn ${fb.vibe === v && !fb.skipped ? "active" : ""}" data-vibe="${c.id}:${v}" ${fb.skipped ? "disabled" : ""}><img class="vibe-face" src="/static/vibes/${v}.svg" alt="${lbl}" /><span>${lbl}</span><span class="meta">${mult}</span></button>`).join("")}</div>
+        <div class="slider-row"><span class="meta">Actual time (Eurostat ${c.estimated_minutes}m):</span><input type="range" min="5" max="60" step="5" value="${fb.minutes}" data-min="${c.id}" data-old="${c.estimated_minutes}" ${fb.skipped ? "disabled" : ""} /><span class="meta" id="min-lbl-${c.id}">${minText}</span></div>
       </div>`;
   }).join("");
 
   const intro = slot === "A"
-    ? introHtml("Step 3 · You share your feedback", "Record how long your chores took and how you felt about them. Homeance updates time estimates and your perceived workload.", "Your Feedback · EMA duration = 0.7×old + 0.3×actual · Disutility = weekly_min × vibe_mult")
-    : introHtml("Step 4 · Your partner shares feedback", "They do the same, helping Homeance understand everyone's experience and preferences.", "Partner's Feedback · EMA duration = 0.7×old + 0.3×actual · Disutility = weekly_min × vibe_mult");
+    ? introHtml("Step 3 · You share your feedback", "Log how long each chore took (EMA updates the prior) and tap how you felt. Ticking Skip keeps the prior time unchanged.", "Your Feedback · EMA = 0.7×old + 0.3×actual (skip keeps prior) · Disutility = weekly_min × vibe_mult")
+    : introHtml("Step 4 · Your partner shares feedback", "They do the same, helping Homeance understand everyone's real time and preferences.", "Partner's Feedback · EMA = 0.7×old + 0.3×actual (skip keeps prior) · Disutility = weekly_min × vibe_mult");
 
   const busyHtml = slot === "B" ? `
     <div class="card row-between">
@@ -213,7 +222,11 @@ function renderFeedbackStep(slot, storeMap) {
 
   $("step-view").innerHTML = `${intro}${busyHtml}<div class="card">${cards}</div>`;
   document.querySelectorAll("[data-vibe]").forEach((b) => (b.onclick = () => { const [id, v] = b.dataset.vibe.split(":"); storeMap[id].vibe = v; render(); }));
-  document.querySelectorAll("[data-min]").forEach((r) => (r.oninput = () => { storeMap[r.dataset.min].minutes = Number(r.value); $(`min-lbl-${r.dataset.min}`).textContent = `${r.value}m`; }));
+  document.querySelectorAll("[data-min]").forEach((r) => (r.oninput = () => {
+    const val = Number(r.value), oldM = Number(r.dataset.old);
+    storeMap[r.dataset.min].minutes = val;
+    $(`min-lbl-${r.dataset.min}`).textContent = val === oldM ? `${val}m (prior)` : `${val}m → EMA ${emaPreview(oldM, val)}m`;
+  }));
   document.querySelectorAll("[data-skip]").forEach((c) => (c.onchange = () => { storeMap[c.dataset.skip].skipped = c.checked; render(); }));
   if ($("busy-b")) $("busy-b").onchange = (e) => { state.busyB = e.target.checked; render(); };
   $("next-btn").textContent = slot === "A" ? "Next: Partner's Feedback" : "Rebalance Week 2";
@@ -232,7 +245,7 @@ function renderStep5() {
 
   const rows = r.assignments.map((a) => {
     const c = snapChores[a.chore_id] || {};
-    const va = c.vibe_partner_a || "like", vb = c.vibe_partner_b || "like";
+    const va = c.vibe_partner_a || "neutral", vb = c.vibe_partner_b || "neutral";
     const da = a.weekly_minutes * (MULT[va] || 1), db = a.weekly_minutes * (MULT[vb] || 1);
     return { a, va, vb, da, db, ratio: da / Math.max(0.1, db) };
   }).sort((x, y) => x.ratio - y.ratio)

@@ -5,10 +5,12 @@ from typing import Optional
 
 from app.schemas import ChoreInput, PartnerInput, PartnerSlot, Vibe
 
-# Perceived effort multipliers: Enjoy = 30% lighter, Like = baseline, Dislike = 30% heavier.
+# Perceived effort multipliers: Enjoy (0.7x), Like (0.85x), Neutral (1.0x), Rather skip (1.15x), Dislike (1.3x).
 VIBE_MULT: dict[Vibe, float] = {
     "enjoy": 0.7,
-    "like": 1.0,
+    "like": 0.85,
+    "neutral": 1.0,
+    "rather_skip": 1.15,
     "dislike": 1.3,
 }
 
