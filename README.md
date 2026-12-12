@@ -1,5 +1,13 @@
 # Homeance Backend (FairShare POC)
 
+Here's our working FairShare Proof of Concept and what we learnt building it:
+
+- **How FairShare Works:** https://fairshare-poc.vercel.app/learn
+- **Try the FairShare POC:** https://fairshare-poc.vercel.app/poc
+- **API:** https://fairshare-poc.vercel.app/docs
+- **Tech Research & What we learnt:** [docs/poc-learnings.md](docs/poc-learnings.md)
+- **Tech Design:** [docs/architecture.md](docs/architecture.md)
+
 Python + FastAPI + SQLite backend for our Homeance FairShare chore division POC.
 
 It handles the 4-step household flow:

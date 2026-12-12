@@ -7,7 +7,7 @@ from typing import Any, Optional
 from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.openapi.docs import get_swagger_ui_html
-from fastapi.responses import FileResponse, HTMLResponse
+from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.api import chores, households, plans, rewards
@@ -31,7 +31,8 @@ OPENAPI_TAGS = [
 
 def create_app(db_path: Optional[str] = None) -> FastAPI:
     """Create and wire the Homeance FastAPI app."""
-    resolved_db = db_path or os.getenv("HOMEANCE_DB_PATH", "homeance.db")
+    default_db = "/tmp/homeance.db" if os.getenv("VERCEL") else "homeance.db"
+    resolved_db = db_path or os.getenv("HOMEANCE_DB_PATH", default_db)
     app = FastAPI(
         title="Homeance API",
         description="Calm-tech household chore division.",
@@ -62,9 +63,9 @@ def create_app(db_path: Optional[str] = None) -> FastAPI:
 
     app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 
-    @app.get("/", tags=["6. System"], summary="API entry point")
-    def root() -> dict[str, Any]:
-        return {"service": "Homeance API", "status": "ok", "docs": "/docs", "poc": "/poc", "learn": "/learn", "health": "/health"}
+    @app.get("/", include_in_schema=False)
+    def root() -> RedirectResponse:
+        return RedirectResponse(url="/learn", status_code=307)
 
     @app.get("/docs", include_in_schema=False, response_class=HTMLResponse)
     def custom_swagger_docs() -> HTMLResponse:
