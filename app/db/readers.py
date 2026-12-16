@@ -16,7 +16,7 @@ from app.schemas import (
     Room,
     SpinResult,
     WeeklyPlan,
-    normalize_vibe,
+    normalize_preference,
 )
 
 
@@ -66,28 +66,66 @@ class SQLiteReadMixin(SQLiteDatabase):
             {
                 **dict(r),
                 "scheduled_days": json.loads(r["scheduled_days_json"]),
-                "vibe_partner_a": normalize_vibe(r["vibe_partner_a"]),
-                "vibe_partner_b": normalize_vibe(r["vibe_partner_b"]),
-                "swap_status": "pending" if r["swap_status"] in ("pending", "pending_grey") else "none",
+                "preference_partner_a": normalize_preference(r["preference_partner_a"]),
+                "preference_partner_b": normalize_preference(r["preference_partner_b"]),
             }
         )
 
     def get_chores(self, household_id: str) -> list[Chore]:
-        rows = self._query_all("SELECT * FROM chores WHERE household_id = ?", (household_id,))
+        rows = self._query_all(
+            """
+            SELECT c.*, r.name AS room_name, p.slot AS assigned_slot
+            FROM chores c
+            JOIN rooms r ON r.id = c.room_id
+            LEFT JOIN partners p ON p.id = c.assigned_partner_id
+            WHERE c.household_id = ?
+            """,
+            (household_id,),
+        )
         return [self._row_to_chore(r) for r in rows]
 
     def get_chore(self, chore_id: str) -> Optional[Chore]:
-        r = self._query_one("SELECT * FROM chores WHERE id = ?", (chore_id,))
+        r = self._query_one(
+            """
+            SELECT c.*, r.name AS room_name, p.slot AS assigned_slot
+            FROM chores c
+            JOIN rooms r ON r.id = c.room_id
+            LEFT JOIN partners p ON p.id = c.assigned_partner_id
+            WHERE c.id = ?
+            """,
+            (chore_id,),
+        )
         return self._row_to_chore(r) if r else None
 
     def get_completions(self, household_id: str) -> list[ChoreCompletion]:
-        rows = self._query_all("SELECT * FROM chore_completions WHERE household_id = ?", (household_id,))
+        rows = self._query_all(
+            """
+            SELECT cc.*, p.slot AS partner_slot
+            FROM chore_completions cc
+            JOIN partners p ON p.id = cc.completed_by_partner_id
+            WHERE cc.household_id = ?
+            ORDER BY cc.created_at ASC
+            """,
+            (household_id,),
+        )
         return [
             ChoreCompletion.model_validate(
-                {**dict(r), "vibe_rating": normalize_vibe(r["vibe_rating"]) if r["vibe_rating"] else None}
+                {**dict(r), "preference_rating": normalize_preference(r["preference_rating"]) if r["preference_rating"] else None}
             )
             for r in rows
         ]
+
+    def has_partner_feedback(self, chore_id: str, partner_id: str) -> bool:
+        row = self._query_one(
+            """
+            SELECT 1 FROM chore_completions
+            WHERE chore_id = ? AND completed_by_partner_id = ?
+              AND skipped = 0 AND preference_rating IS NOT NULL
+            LIMIT 1
+            """,
+            (chore_id, partner_id),
+        )
+        return row is not None
 
     def get_weekly_plans(self, household_id: str) -> list[WeeklyPlan]:
         rows = self._query_all(
@@ -96,8 +134,8 @@ class SQLiteReadMixin(SQLiteDatabase):
         plans: list[WeeklyPlan] = []
         for r in rows:
             item = dict(r)
-            if item.get("fairness_mode") == "week2_perceived_disutility":
-                item["fairness_mode"] = "week2_effort_score"
+            if item.get("fairness_mode") in ("week2_perceived_disutility", "week2_effort_score"):
+                item["fairness_mode"] = "week2_perceived_burden"
             plans.append(WeeklyPlan.model_validate(item))
         return plans
 

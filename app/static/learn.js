@@ -1,25 +1,32 @@
 (() => {
-  const VIBE_MULT = { enjoy: 0.7, like: 0.85, neutral: 1.0, rather_skip: 1.15, dislike: 1.3 };
-  const VIBES = [
-    ["enjoy", "Enjoy it"],
-    ["like", "Like it"],
-    ["neutral", "Neutral"],
-    ["rather_skip", "Rather skip it"],
-    ["dislike", "Dislike it"],
+  const PREFERENCE_MULTIPLIER = { love_it: 0.7, happy_to_do_it: 0.85, its_fine: 1.0, rather_skip_it: 1.15, too_tough: 1.3 };
+  const ICON_FOR_PREF = {
+    love_it: "enjoy",
+    happy_to_do_it: "like",
+    its_fine: "neutral",
+    rather_skip_it: "rather_skip",
+    too_tough: "dislike",
+  };
+  const PREFERENCES = [
+    ["love_it", "Love it"],
+    ["happy_to_do_it", "Happy to do it"],
+    ["its_fine", "It's fine"],
+    ["rather_skip_it", "Rather skip it"],
+    ["too_tough", "Too tough"],
   ];
-  const VIBE_LABEL = Object.fromEntries(VIBES);
+  const PREF_LABEL = Object.fromEntries(PREFERENCES);
   const DEFAULT_CHORES = [
-    { id: 1, name: "Cooking", minutes: 30, vibeA: "dislike", vibeB: "rather_skip", lastOwner: "B" },
-    { id: 2, name: "Laundry", minutes: 20, vibeA: "like", vibeB: "neutral", lastOwner: "A" },
-    { id: 3, name: "Dishes", minutes: 20, vibeA: "neutral", vibeB: "like", lastOwner: "B" },
-    { id: 4, name: "Vacuuming", minutes: 25, vibeA: "dislike", vibeB: "enjoy", lastOwner: "B" },
-    { id: 5, name: "Scrub bathroom", minutes: 25, vibeA: "neutral", vibeB: "dislike", lastOwner: "A" },
+    { id: 1, name: "Cooking", minutes: 30, prefA: "too_tough", prefB: "rather_skip_it", lastOwner: "B" },
+    { id: 2, name: "Laundry", minutes: 20, prefA: "happy_to_do_it", prefB: "its_fine", lastOwner: "A" },
+    { id: 3, name: "Dishes", minutes: 20, prefA: "its_fine", prefB: "happy_to_do_it", lastOwner: "B" },
+    { id: 4, name: "Vacuuming", minutes: 25, prefA: "too_tough", prefB: "love_it", lastOwner: "B" },
+    { id: 5, name: "Scrub bathroom", minutes: 25, prefA: "its_fine", prefB: "too_tough", lastOwner: "A" },
   ];
 
-  const SLIDER_VIBES = [...VIBES].reverse();
+  const SLIDER_PREFS = [...PREFERENCES].reverse();
   const state = {
     prefMinutes: 20,
-    prefVibe: "dislike",
+    prefKey: "too_tough",
     emaTrail: [20],
     emaActual: 60,
     selectedChoreId: 1,
@@ -30,7 +37,7 @@
   };
 
   const fmt = (n) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
-  const effortScore = (durationMinutes, vibe) => durationMinutes * VIBE_MULT[vibe];
+  const calculatePerceivedBurden = (durationMinutes, preference) => durationMinutes * PREFERENCE_MULTIPLIER[preference];
   const emaDuration = (oldM, actualM) => Math.max(5, Math.round(0.7 * oldM + 0.3 * actualM));
 
   /* ---------- Tabs & Math/Python Toggles ---------- */
@@ -52,49 +59,49 @@
     };
   });
 
-  /* ---------- Tab 1: Effort Score (DOM-persistent slider & bars) ---------- */
+  /* ---------- Tab 1: Perceived Burden (DOM-persistent slider & bars) ---------- */
   const prefRowsEl = document.getElementById("pref-rows");
-  prefRowsEl.innerHTML = VIBES.map(([k, label]) => `
+  prefRowsEl.innerHTML = PREFERENCES.map(([k, label]) => `
     <button type="button" class="pref-row" data-pv="${k}">
-      <img src="/static/vibes/${k}.svg" alt="${label}" />
-      <div><span class="pref-label">${label}</span><span class="pref-mult">${VIBE_MULT[k].toFixed(2)}&times;</span></div>
+      <img src="/static/vibes/${ICON_FOR_PREF[k]}.svg" alt="${label}" />
+      <div><span class="pref-label">${label}</span><span class="pref-mult">${PREFERENCE_MULTIPLIER[k].toFixed(2)}&times;</span></div>
       <div class="pref-bar-track"><div class="pref-bar-fill" style="width:0%"></div></div>
       <span class="pref-score">0 pts</span>
     </button>`).join("");
 
   prefRowsEl.querySelectorAll(".pref-row").forEach((row) => {
-    row.onclick = () => { state.prefVibe = row.dataset.pv; updateEffort(); };
+    row.onclick = () => { state.prefKey = row.dataset.pv; updateEffort(); };
   });
 
   function updateEffort() {
     const mins = state.prefMinutes;
-    const mult = VIBE_MULT[state.prefVibe];
-    const score = Number(effortScore(mins, state.prefVibe).toFixed(2));
+    const mult = PREFERENCE_MULTIPLIER[state.prefKey];
+    const score = Number(calculatePerceivedBurden(mins, state.prefKey).toFixed(2));
     const maxScore = 60 * 1.3;
 
     document.getElementById("pref-min-val").textContent = `${mins} min`;
-    document.getElementById("pref-selected-val").textContent = `${VIBE_LABEL[state.prefVibe]} · ${fmt(score)} pts`;
+    document.getElementById("pref-selected-val").textContent = `${PREF_LABEL[state.prefKey]} · ${fmt(score)} pts`;
 
     prefRowsEl.querySelectorAll(".pref-row").forEach((row) => {
       const k = row.dataset.pv;
-      const s = Number(effortScore(mins, k).toFixed(2));
-      row.classList.toggle("active", k === state.prefVibe);
+      const s = Number(calculatePerceivedBurden(mins, k).toFixed(2));
+      row.classList.toggle("active", k === state.prefKey);
       row.querySelector(".pref-bar-fill").style.width = `${Math.min(100, Math.round((s / maxScore) * 100))}%`;
       row.querySelector(".pref-score").textContent = `${fmt(s)} pts`;
     });
 
     document.getElementById("effort-live-eq").innerHTML =
-      `<var>E</var> = ${mins} &times; ${mult.toFixed(2)} = <strong>${fmt(score)} effort points</strong>`;
+      `<var>B</var> = ${mins} &times; ${mult.toFixed(2)} = <strong>${fmt(score)} burden points</strong>`;
     document.getElementById("effort-live-py").textContent =
-`VIBE_MULT = {
-    "enjoy": 0.70, "like": 0.85, "neutral": 1.00,
-    "rather_skip": 1.15, "dislike": 1.30
+`PREFERENCE_MULTIPLIER = {
+    "love_it": 0.70, "happy_to_do_it": 0.85, "its_fine": 1.00,
+    "rather_skip_it": 1.15, "too_tough": 1.30
 }
 
-def effort_score(duration_minutes: float, vibe: str) -> float:
-    return duration_minutes * VIBE_MULT[vibe]
+def calculate_perceived_burden(duration_minutes: float, preference: str) -> float:
+    return duration_minutes * PREFERENCE_MULTIPLIER[preference]
 
-effort_score(${mins}, "${state.prefVibe}")  # -> ${fmt(score)} pts`;
+calculate_perceived_burden(${mins}, "${state.prefKey}")  # -> ${fmt(score)} pts`;
   }
 
   const prefSlider = document.getElementById("pref-slider");
@@ -125,11 +132,11 @@ effort_score(${mins}, "${state.prefVibe}")  # -> ${fmt(score)} pts`;
   }
 
   function solveModel(chores, wA, wB) {
-    const effortA = chores.map((c) => effortScore(c.minutes, c.vibeA));
-    const effortB = chores.map((c) => effortScore(c.minutes, c.vibeB));
+    const burdenA = chores.map((c) => calculatePerceivedBurden(c.minutes, c.prefA));
+    const burdenB = chores.map((c) => calculatePerceivedBurden(c.minutes, c.prefB));
     let locked = {};
     chores.forEach((c, idx) => {
-      if (c.vibeA === "dislike" && c.vibeB === "dislike" && (c.lastOwner === "A" || c.lastOwner === "B")) {
+      if (c.prefA === "too_tough" && c.prefB === "too_tough" && (c.lastOwner === "A" || c.lastOwner === "B")) {
         locked[idx] = c.lastOwner === "A" ? "B" : "A";
       }
     });
@@ -140,14 +147,14 @@ effort_score(${mins}, "${state.prefVibe}")  # -> ${fmt(score)} pts`;
       const unlocked = chores
         .map((_, i) => i)
         .filter((i) => !(i in lockMap))
-        .sort((i, j) => effortA[i] / effortB[i] - effortA[j] / effortB[j] || chores[j].minutes - chores[i].minutes || chores[i].id - chores[j].id);
+        .sort((i, j) => burdenA[i] / burdenB[i] - burdenA[j] / burdenB[j] || chores[j].minutes - chores[i].minutes || chores[i].id - chores[j].id);
       let best = null;
       for (let k = 0; k <= unlocked.length; k += 1) {
         const ba = [...lockA, ...unlocked.slice(0, k)].sort((x, y) => x - y);
         const bb = [...lockB, ...unlocked.slice(k)].sort((x, y) => x - y);
-        if (!checkWEF1(ba, bb, effortA, effortB, wA, wB).ok) continue;
-        const ea = ba.reduce((s, i) => s + effortA[i], 0);
-        const eb = bb.reduce((s, i) => s + effortB[i], 0);
+        if (!checkWEF1(ba, bb, burdenA, burdenB, wA, wB).ok) continue;
+        const ea = ba.reduce((s, i) => s + burdenA[i], 0);
+        const eb = bb.reduce((s, i) => s + burdenB[i], 0);
         const score = Math.abs(ea / wA - eb / wB) + 0.25 * (ea + eb);
         const key = [Math.round(score * 1e6), Math.abs(ba.length - bb.length)];
         if (!best || key[0] < best.key[0] || (key[0] === best.key[0] && key[1] < best.key[1])) best = { k, key, score };
@@ -157,7 +164,7 @@ effort_score(${mins}, "${state.prefVibe}")  # -> ${fmt(score)} pts`;
 
     let solved = runCuts(locked);
     if (!solved.best) { locked = {}; solved = runCuts(locked); }
-    return { effortA, effortB, locked, ...solved };
+    return { burdenA, burdenB, locked, ...solved };
   }
 
   const meSlider = document.getElementById("me-vibe-slider");
@@ -166,34 +173,34 @@ effort_score(${mins}, "${state.prefVibe}")  # -> ${fmt(score)} pts`;
   function updateSplit() {
     const wA = 0.5;
     const wB = 0.5;
-    const { effortA, effortB, locked, lockA, lockB, unlocked, best } = solveModel(state.chores, wA, wB);
+    const { burdenA, burdenB, locked, lockA, lockB, unlocked, best } = solveModel(state.chores, wA, wB);
     const bestK = best ? best.k : Math.floor(unlocked.length / 2);
 
     const bundleA = [...lockA, ...unlocked.slice(0, bestK)].sort((x, y) => x - y);
     const bundleB = [...lockB, ...unlocked.slice(bestK)].sort((x, y) => x - y);
-    const wef1 = checkWEF1(bundleA, bundleB, effortA, effortB, wA, wB);
-    const ea = bundleA.reduce((s, i) => s + effortA[i], 0);
-    const eb = bundleB.reduce((s, i) => s + effortB[i], 0);
+    const wef1 = checkWEF1(bundleA, bundleB, burdenA, burdenB, wA, wB);
+    const ea = bundleA.reduce((s, i) => s + burdenA[i], 0);
+    const eb = bundleB.reduce((s, i) => s + burdenB[i], 0);
     const score = Math.abs(ea / wA - eb / wB) + 0.25 * (ea + eb);
     const maxLoad = Math.max(ea, eb, 100);
     const step = state.guideStep;
-    const move1Done = state.chores[0].vibeA === "enjoy";
-    const move2Done = state.chores[4].vibeA === "dislike" && state.chores[4].vibeB === "dislike";
+    const move1Done = state.chores[0].prefA === "love_it";
+    const move2Done = state.chores[4].prefA === "too_tough" && state.chores[4].prefB === "too_tough";
 
     let coachBadge = "Move 1 of 2 · Imagine your week";
-    let coachPrompt = "Imagine you and your partner have 5 chores this week. Right now Partner gets Cooking (34.5 pts) because you dislike it (39 pts). Drag <strong>Me's slider</strong> right to <strong>Enjoy it</strong> to watch Cooking drop to 21 pts and move into Me's column.";
+    let coachPrompt = "Imagine you and your partner have 5 chores this week. Right now Partner gets Cooking (34.5 pts) because it feels Too tough to you (39 pts). Drag <strong>Me's slider</strong> right to <strong>Love it</strong> to watch Cooking drop to 21 pts and move into Me's column.";
     if (step === 1 && move1Done) {
       coachBadge = "Move 1 Complete · Cooking moved to Me!";
-      coachPrompt = "Nice! Cooking dropped to <strong>21 pts</strong> and jumped into <strong>Me's column</strong>. Now click <strong>Scrub bathroom</strong> on the right (or press <strong>Next &rarr;</strong>) to see what happens when both partners dislike a chore.";
+      coachPrompt = "Nice! Cooking dropped to <strong>21 pts</strong> and jumped into <strong>Me's column</strong>. Now click <strong>Scrub bathroom</strong> on the right (or press <strong>Next &rarr;</strong>) to see what happens when both partners rate a chore Too tough.";
     } else if (step === 2 && !move2Done) {
-      coachBadge = "Move 2 of 2 · Both dislike a chore";
-      coachPrompt = "Partner already dislikes <strong>Scrub bathroom</strong>, and you did it last week. Drag <strong>Me's slider</strong> left to <strong>Dislike it</strong> to watch FairShare lock it to <strong>Partner's turn</strong> and rebalance both columns.";
+      coachBadge = "Move 2 of 2 · Both rate it Too tough";
+      coachPrompt = "Partner already finds <strong>Scrub bathroom</strong> Too tough, and you did it last week. Drag <strong>Me's slider</strong> left to <strong>Too tough</strong> to watch FairShare lock it to <strong>Partner's turn</strong> and rebalance both columns.";
     } else if (step === 2 && move2Done) {
       coachBadge = "All Done · Balanced Week Ready";
-      coachPrompt = "Both dislike Scrub bathroom, so FairShare automatically moved it to <strong>Partner's turn</strong> and rebalanced both columns with <strong>WEF1 verified</strong>. Click any chore or drag any slider to keep exploring!";
+      coachPrompt = "Both find Scrub bathroom Too tough, so FairShare automatically moved it to <strong>Partner's turn</strong> and rebalanced both columns with <strong>WEF1 verified</strong>. Click any chore or drag any slider to keep exploring!";
     } else if (step >= 3) {
       coachBadge = "Free Explore";
-      coachPrompt = "Tap any chore in <strong>Me</strong> or <strong>Partner</strong> and drag either face slider. FairShare automatically finds the WEF1 fair split every time.";
+      coachPrompt = "Tap any chore in <strong>Me</strong> or <strong>Partner</strong> and drag either slider. FairShare automatically finds the WEF1 fair split every time.";
     }
 
     const activeDot = step === 1 ? 1 : step === 2 ? 2 : 3;
@@ -230,11 +237,11 @@ effort_score(${mins}, "${state.prefVibe}")  # -> ${fmt(score)} pts`;
     if (nextBtn) {
       nextBtn.onclick = () => {
         if (step === 1) {
-          state.chores[0].vibeA = "enjoy";
+          state.chores[0].prefA = "love_it";
           state.selectedChoreId = 5;
           state.guideStep = 2;
         } else if (step === 2) {
-          state.chores[4].vibeA = "dislike";
+          state.chores[4].prefA = "too_tough";
         }
         updateSplit();
       };
@@ -281,19 +288,19 @@ effort_score(${mins}, "${state.prefVibe}")  # -> ${fmt(score)} pts`;
       const justMoved = state.prevOwners && state.prevOwners[c.id] !== owner;
       const ownerName = owner === "A" ? "My" : "Partner's";
       const prevName = c.lastOwner === "A" ? "Me" : "Partner";
-      const pts = owner === "A" ? effortA[idx] : effortB[idx];
+      const pts = owner === "A" ? burdenA[idx] : burdenB[idx];
       return `
         <button type="button" class="week-chore ${isLocked ? "turn-lock" : ""} ${isSelected ? "selected" : ""} ${isTapTarget ? "guide-target" : ""} ${justMoved ? "moved-flash" : ""}" data-select="${c.id}">
           <div class="week-chore-top">
             <span class="week-chore-name">${c.name}</span>
             <span class="week-chore-pts">${fmt(pts)} pts</span>
           </div>
-          ${isLocked ? `<span class="turn-pill">${ownerName} turn (both dislike)</span>` : ""}
+          ${isLocked ? `<span class="turn-pill">${ownerName} turn (both too tough)</span>` : ""}
           ${isTapTarget ? `<span class="tap-badge">Tap here</span>` : ""}
           <div class="week-chore-foot">
             <span class="week-chore-faces">
-              <img src="/static/vibes/${c.vibeA}.svg" alt="Me: ${VIBE_LABEL[c.vibeA]}" />
-              <img src="/static/vibes/${c.vibeB}.svg" alt="Partner: ${VIBE_LABEL[c.vibeB]}" />
+              <img src="/static/vibes/${ICON_FOR_PREF[c.prefA]}.svg" alt="Me: ${PREF_LABEL[c.prefA]}" />
+              <img src="/static/vibes/${ICON_FOR_PREF[c.prefB]}.svg" alt="Partner: ${PREF_LABEL[c.prefB]}" />
             </span>
             <span>Last wk: ${prevName}</span>
           </div>
@@ -313,7 +320,7 @@ effort_score(${mins}, "${state.prefVibe}")  # -> ${fmt(score)} pts`;
       btn.onclick = () => {
         const clickedId = Number(btn.dataset.select);
         state.selectedChoreId = clickedId;
-        if (state.guideStep === 1 && state.chores[0].vibeA === "enjoy" && clickedId === 5) {
+        if (state.guideStep === 1 && state.chores[0].prefA === "love_it" && clickedId === 5) {
           state.guideStep = 2;
         }
         updateSplit();
@@ -322,43 +329,43 @@ effort_score(${mins}, "${state.prefVibe}")  # -> ${fmt(score)} pts`;
 
     const selIdx = Math.max(0, state.chores.findIndex((c) => c.id === state.selectedChoreId));
     const sel = state.chores[selIdx];
-    const meIdx = SLIDER_VIBES.findIndex(([v]) => v === sel.vibeA);
-    const partnerIdx = SLIDER_VIBES.findIndex(([v]) => v === sel.vibeB);
+    const meIdx = SLIDER_PREFS.findIndex(([v]) => v === sel.prefA);
+    const partnerIdx = SLIDER_PREFS.findIndex(([v]) => v === sel.prefB);
 
     document.getElementById("edit-chore-name").textContent = sel.name;
     document.getElementById("edit-chore-meta").textContent = `(${sel.minutes} min)`;
     document.getElementById("edit-chore-status").textContent =
-      sel.vibeA === "dislike" && sel.vibeB === "dislike"
-        ? `Both dislike: ${sel.lastOwner === "A" ? "Partner" : "Me"}'s turn`
+      sel.prefA === "too_tough" && sel.prefB === "too_tough"
+        ? `Both rate Too tough: ${sel.lastOwner === "A" ? "Partner" : "Me"}'s turn`
         : `Last week: ${sel.lastOwner === "A" ? "Me" : "Partner"}`;
 
-    document.getElementById("me-vibe-pts").textContent = `${fmt(effortScore(sel.minutes, sel.vibeA))} pts`;
-    document.getElementById("me-vibe-label").textContent = VIBE_LABEL[sel.vibeA];
-    document.getElementById("me-vibe-face").src = `/static/vibes/${sel.vibeA}.svg`;
-    document.getElementById("me-vibe-face").alt = VIBE_LABEL[sel.vibeA];
+    document.getElementById("me-vibe-pts").textContent = `${fmt(calculatePerceivedBurden(sel.minutes, sel.prefA))} pts`;
+    document.getElementById("me-vibe-label").textContent = PREF_LABEL[sel.prefA];
+    document.getElementById("me-vibe-face").src = `/static/vibes/${ICON_FOR_PREF[sel.prefA]}.svg`;
+    document.getElementById("me-vibe-face").alt = PREF_LABEL[sel.prefA];
     meSlider.value = String(meIdx);
 
-    document.getElementById("partner-vibe-pts").textContent = `${fmt(effortScore(sel.minutes, sel.vibeB))} pts`;
-    document.getElementById("partner-vibe-label").textContent = VIBE_LABEL[sel.vibeB];
-    document.getElementById("partner-vibe-face").src = `/static/vibes/${sel.vibeB}.svg`;
-    document.getElementById("partner-vibe-face").alt = VIBE_LABEL[sel.vibeB];
+    document.getElementById("partner-vibe-pts").textContent = `${fmt(calculatePerceivedBurden(sel.minutes, sel.prefB))} pts`;
+    document.getElementById("partner-vibe-label").textContent = PREF_LABEL[sel.prefB];
+    document.getElementById("partner-vibe-face").src = `/static/vibes/${ICON_FOR_PREF[sel.prefB]}.svg`;
+    document.getElementById("partner-vibe-face").alt = PREF_LABEL[sel.prefB];
     partnerSlider.value = String(partnerIdx);
 
-    document.querySelectorAll(".stop-btn[data-who='vibeA']").forEach((b) => {
+    document.querySelectorAll(".stop-btn[data-who='prefA']").forEach((b) => {
       b.classList.toggle("active", Number(b.dataset.idx) === meIdx);
     });
-    document.querySelectorAll(".stop-btn[data-who='vibeB']").forEach((b) => {
+    document.querySelectorAll(".stop-btn[data-who='prefB']").forEach((b) => {
       b.classList.toggle("active", Number(b.dataset.idx) === partnerIdx);
     });
 
     const arrowEl = document.getElementById("me-vibe-arrow");
     const meCardEl = document.getElementById("me-vibe-card");
     if (step === 1 && !move1Done && sel.id === 1) {
-      arrowEl.textContent = "↓ Drag right or click Enjoy";
+      arrowEl.textContent = "↓ Drag right or click Love it";
       arrowEl.classList.remove("stage-hidden");
       meCardEl.classList.add("guide-target");
     } else if (step === 2 && !move2Done && sel.id === 5) {
-      arrowEl.textContent = "↓ Drag left or click Dislike";
+      arrowEl.textContent = "↓ Drag left or click Too tough";
       arrowEl.classList.remove("stage-hidden");
       meCardEl.classList.add("guide-target");
     } else {
@@ -398,7 +405,7 @@ effort_score(${mins}, "${state.prefVibe}")  # -> ${fmt(score)} pts`;
       }
       proofEl.innerHTML = `
         <div class="proof-title">Fair Split Verified &#10003; (WEF1)</div>
-        <div class="proof-desc">Gap is <strong>${fmt(gap)} pts</strong>. Even so, ${dropSummary}. Lowest total effort: <strong>${fmt(total)} pts</strong>.</div>`;
+        <div class="proof-desc">Gap is <strong>${fmt(gap)} pts</strong>. Even so, ${dropSummary}. Lowest total burden: <strong>${fmt(total)} pts</strong>.</div>`;
     } else {
       const heavierWho = !wef1.okA ? "Me's" : "Partner's";
       proofEl.innerHTML = `
@@ -410,23 +417,23 @@ effort_score(${mins}, "${state.prefVibe}")  # -> ${fmt(score)} pts`;
       `Score = &#124;${fmt(ea)}/${wA.toFixed(2)} &minus; ${fmt(eb)}/${wB.toFixed(2)}&#124; + 0.25(${fmt(ea)}+${fmt(eb)}) = <strong>${score.toFixed(1)}</strong>`;
     document.getElementById("split-live-py").textContent =
 `w_a, w_b = ${wA.toFixed(2)}, ${wB.toFixed(2)}
-ea, eb = ${fmt(ea)}, ${fmt(eb)}
+burden_a, burden_b = ${fmt(ea)}, ${fmt(eb)}
 is_wef1 = ${wef1.ok ? "True" : "False"}
-score = abs((ea / w_a) - (eb / w_b)) + 0.25 * (ea + eb)
+score = abs((burden_a / w_a) - (burden_b / w_b)) + 0.25 * (burden_a + burden_b)
 # -> ${score.toFixed(1)}`;
   }
 
-  const handleVibeSlide = (whoKey, idxVal) => {
+  const handlePrefSlide = (whoKey, idxVal) => {
     const sel = state.chores.find((c) => c.id === state.selectedChoreId) || state.chores[0];
-    const [newVibe] = SLIDER_VIBES[idxVal];
-    sel[whoKey] = newVibe;
+    const [newPref] = SLIDER_PREFS[idxVal];
+    sel[whoKey] = newPref;
     updateSplit();
   };
 
-  meSlider.oninput = (e) => handleVibeSlide("vibeA", Number(e.target.value));
-  partnerSlider.oninput = (e) => handleVibeSlide("vibeB", Number(e.target.value));
+  meSlider.oninput = (e) => handlePrefSlide("prefA", Number(e.target.value));
+  partnerSlider.oninput = (e) => handlePrefSlide("prefB", Number(e.target.value));
   document.querySelectorAll(".stop-btn").forEach((btn) => {
-    btn.onclick = () => handleVibeSlide(btn.dataset.who, Number(btn.dataset.idx));
+    btn.onclick = () => handlePrefSlide(btn.dataset.who, Number(btn.dataset.idx));
   });
 
   /* ---------- Tab 3: EMA Smart Memory + SVG Chart ---------- */

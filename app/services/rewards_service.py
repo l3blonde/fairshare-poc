@@ -70,6 +70,15 @@ def build_initial_joy_jar_items(
             else:
                 cat = "app_surprise"
 
+        if idea.created_by_partner_id in (partner_a.id, partner_b.id):
+            creator_id = idea.created_by_partner_id
+        elif cat == "partner_a_pick":
+            creator_id = partner_a.id
+        elif cat == "partner_b_pick":
+            creator_id = partner_b.id
+        else:
+            creator_id = None
+
         resolved.append(
             RewardItem(
                 household_id=household_id,
@@ -77,7 +86,7 @@ def build_initial_joy_jar_items(
                 description=idea.description,
                 category=cat,
                 source=idea.source,
-                created_by_partner_id=idea.created_by_partner_id,
+                created_by_partner_id=creator_id,
                 is_active=bool(idea.is_active and clean_title),
             )
         )

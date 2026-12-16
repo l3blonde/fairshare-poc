@@ -64,16 +64,16 @@
       </button>
     </nav>
 
-    <!-- TAB 1: EFFORT SCORE -->
+    <!-- TAB 1: PERCEIVED BURDEN -->
     <section class="tab-pane" id="tab-effort">
       <p class="tab-lead">
-        <strong>What is an Effort Score?</strong> Instead of asking couples whether a chore feels easy or hard, we use average chore duration from Eurostat data and ask one simple question: <em>How do you feel about this chore?</em> We turn each partner's feelings and the chore's estimated time into an Effort Score so disliked chores get more points, while chores they enjoy get fewer.
+        <strong>What is Perceived Burden?</strong> Instead of asking couples whether a chore feels easy or hard separately, we use average chore duration from Eurostat data and ask one simple question: <em>How heavy does this chore feel to you?</em> We turn each partner's preference and the chore's estimated time into a Perceived Burden score so tough chores weigh more, while loved chores weigh less.
       </p>
       <div class="studio-grid">
         <div class="panel">
           <div class="panel-head">
             <h2 class="panel-title">Chore Duration: <span id="pref-min-val" style="color:var(--ink)">20 min</span></h2>
-            <span class="meta" id="pref-selected-val">Dislike it &middot; 26 pts</span>
+            <span class="meta" id="pref-selected-val">Too tough &middot; 26 pts</span>
           </div>
           <div class="range-bar">
             <input id="pref-slider" type="range" min="5" max="60" step="1" value="20" />
@@ -101,13 +101,13 @@
           <div class="math-view" id="effort-math">
             <div class="math-box">
               <div class="math-eq">
-                <var>E</var><sub>i,j</sub> = <var>T</var><sub>j</sub> &times; <var>P</var><sub>i,j</sub>
+                <var>B</var><sub>i,j</sub> = <var>T</var><sub>j</sub> &times; <var>P</var><sub>i,j</sub>
               </div>
               <div class="math-live" id="effort-live-eq"></div>
               <div class="sym-list">
-                <div class="sym-item"><span class="sym-key"><var>E</var><sub>i,j</sub></span><span class="sym-desc"><strong>Effort Score:</strong> Perceived workload for partner <var>i</var> (who) doing chore <var>j</var> (which chore), measured in effort points.</span></div>
+                <div class="sym-item"><span class="sym-key"><var>B</var><sub>i,j</sub></span><span class="sym-desc"><strong>Perceived Burden:</strong> Perceived workload for partner <var>i</var> (who) doing chore <var>j</var> (which chore), measured in burden points.</span></div>
                 <div class="sym-item"><span class="sym-key"><var>T</var><sub>j</sub></span><span class="sym-desc"><strong>Duration:</strong> Estimated time in minutes for chore <var>j</var>.</span></div>
-                <div class="sym-item"><span class="sym-key"><var>P</var><sub>i,j</sub></span><span class="sym-desc"><strong>Vibe Multiplier:</strong> Captures mental and emotional load for partner <var>i</var> on chore <var>j</var> (0.70&times; Enjoy to 1.30&times; Dislike), making enjoyed chores lighter and disliked chores heavier.</span></div>
+                <div class="sym-item"><span class="sym-key"><var>P</var><sub>i,j</sub></span><span class="sym-desc"><strong>Preference Multiplier:</strong> Captures mental and physical load for partner <var>i</var> on chore <var>j</var> (0.70&times; Love it to 1.30&times; Too tough), making loved chores lighter and tough chores heavier.</span></div>
               </div>
             </div>
           </div>
@@ -120,9 +120,9 @@
                 <thead><tr><th>Math</th><th>Python &amp; SQLite</th><th>Meaning</th></tr></thead>
                 <tbody>
                   <tr>
-                    <td><var>E</var><sub>i,j</sub></td>
-                    <td><code>effort_score()</code><code>effort_a</code><code>effort_b</code><code>weekly_plans.effort_score_a</code><code>weekly_plans.effort_score_b</code></td>
-                    <td>Perceived workload for partner <var>i</var> doing chore <var>j</var>, in effort points.</td>
+                    <td><var>B</var><sub>i,j</sub></td>
+                    <td><code>calculate_perceived_burden()</code><code>burden_a</code><code>burden_b</code><code>weekly_plans.burden_a</code><code>weekly_plans.burden_b</code></td>
+                    <td>Perceived workload for partner <var>i</var> doing chore <var>j</var>, in burden points.</td>
                   </tr>
                   <tr>
                     <td><var>T</var><sub>j</sub></td>
@@ -131,8 +131,8 @@
                   </tr>
                   <tr>
                     <td><var>P</var><sub>i,j</sub></td>
-                    <td><code>VIBE_MULT[vibe]</code><code>chores.vibe_partner_a</code><code>chores.vibe_partner_b</code></td>
-                    <td>Captures mental and emotional load as a vibe multiplier (0.70&times; Enjoy to 1.30&times; Dislike).</td>
+                    <td><code>PREFERENCE_MULTIPLIER[preference]</code><code>chores.preference_partner_a</code><code>chores.preference_partner_b</code></td>
+                    <td>Captures mental and physical load as a preference multiplier (0.70&times; Love it to 1.30&times; Too tough).</td>
                   </tr>
                   <tr>
                     <td><var>j</var></td>
@@ -159,7 +159,7 @@
     <!-- TAB 2: FAIR SPLIT -->
     <section class="tab-pane hidden" id="tab-split">
       <p class="tab-lead">
-        <strong>How does FairShare split chores?</strong> It lines chores up by who minds each one least, takes turns on chores both partners dislike, and picks the dividing line that passes WEF1 fairness with the lowest total effort.
+        <strong>How does FairShare split chores?</strong> It lines chores up by who minds each one least, takes turns on chores both partners rate Too tough, and picks the dividing line that passes WEF1 fairness with the lowest total burden.
       </p>
 
       <details class="story-accordion def-accordion">
@@ -169,7 +169,7 @@
         </summary>
         <div class="story-body">
           <p>
-            Imagine you and your partner have 5 chores per week and you need to share them fairly. Each chore has an Effort Score for you and your partner, based on how long the chore takes and how each person feels about doing it. If you enjoy cooking but your partner dislikes it, giving cooking to your partner would create unnecessary misery. FairShare uses the <strong>Kajibuntan</strong> method to sort chores by who minds each one least, rotates chores both partners dislike, and tests different splits by moving a dividing line along the list. Because you cannot split a chore in half, two lists rarely have exactly the same total effort. Every split must pass so called <strong>Weighted Envy Freeness up to One Chore (WEF1)</strong>, a mathematical fairness concept stating that if one partner has a heavier workload, mentally removing one chore from that partner's own list is enough to eliminate the imbalance, taking both partners' available time into account. Among all splits that pass, FairShare picks the one with the smallest gap and lowest total effort.
+            Imagine you and your partner have 5 chores per week and you need to share them fairly. Each chore has a Perceived Burden for you and your partner, based on how long the chore takes and how heavy it feels to each person. If you love cooking but your partner finds it too tough, giving cooking to your partner would create unnecessary misery. FairShare uses the <strong>Kajibuntan</strong> method to sort chores by who minds each one least, rotates chores both partners rate too tough, and tests different splits by moving a dividing line along the list. Because you cannot split a chore in half, two lists rarely have exactly the same total burden. Every split must pass so called <strong>Weighted Envy Freeness up to One Chore (WEF1)</strong>, a mathematical fairness concept stating that if one partner has a heavier workload, mentally removing one chore from that partner's own list is enough to eliminate the imbalance, taking both partners' available time into account. Among all splits that pass, FairShare picks the one with the smallest gap and lowest total burden.
           </p>
         </div>
       </details>
@@ -189,19 +189,19 @@
                   <strong>Me</strong>
                   <span class="vibe-pts" id="me-vibe-pts">39 pts</span>
                 </div>
-                <img class="dot-face" id="me-vibe-face" src="/static/vibes/dislike.svg" alt="Dislike it" />
-                <div class="dot-feeling" id="me-vibe-label">Dislike it</div>
-                <span class="guide-arrow stage-hidden" id="me-vibe-arrow">&#8595; Drag right to Enjoy it</span>
+                <img class="dot-face" id="me-vibe-face" src="/static/vibes/dislike.svg" alt="Too tough" />
+                <div class="dot-feeling" id="me-vibe-label">Too tough</div>
+                <span class="guide-arrow stage-hidden" id="me-vibe-arrow">&#8595; Drag right to Love it</span>
                 <div class="vibe-slider-wrap">
                   <div class="vibe-stops"><span class="vibe-stop-dot"></span><span class="vibe-stop-dot"></span><span class="vibe-stop-dot"></span><span class="vibe-stop-dot"></span><span class="vibe-stop-dot"></span></div>
                   <input class="vibe-range" id="me-vibe-slider" type="range" min="0" max="4" step="1" value="0" />
                 </div>
                 <div class="stop-labels">
-                  <button type="button" class="stop-btn active" data-who="vibeA" data-idx="0">Dislike</button>
-                  <button type="button" class="stop-btn" data-who="vibeA" data-idx="1">Skip</button>
-                  <button type="button" class="stop-btn" data-who="vibeA" data-idx="2">Neutral</button>
-                  <button type="button" class="stop-btn" data-who="vibeA" data-idx="3">Like</button>
-                  <button type="button" class="stop-btn" data-who="vibeA" data-idx="4">Enjoy</button>
+                  <button type="button" class="stop-btn active" data-who="prefA" data-idx="0">Tough</button>
+                  <button type="button" class="stop-btn" data-who="prefA" data-idx="1">Skip</button>
+                  <button type="button" class="stop-btn" data-who="prefA" data-idx="2">Fine</button>
+                  <button type="button" class="stop-btn" data-who="prefA" data-idx="3">Happy</button>
+                  <button type="button" class="stop-btn" data-who="prefA" data-idx="4">Love</button>
                 </div>
               </div>
 
@@ -217,11 +217,11 @@
                   <input class="vibe-range" id="partner-vibe-slider" type="range" min="0" max="4" step="1" value="1" />
                 </div>
                 <div class="stop-labels">
-                  <button type="button" class="stop-btn" data-who="vibeB" data-idx="0">Dislike</button>
-                  <button type="button" class="stop-btn active" data-who="vibeB" data-idx="1">Skip</button>
-                  <button type="button" class="stop-btn" data-who="vibeB" data-idx="2">Neutral</button>
-                  <button type="button" class="stop-btn" data-who="vibeB" data-idx="3">Like</button>
-                  <button type="button" class="stop-btn" data-who="vibeB" data-idx="4">Enjoy</button>
+                  <button type="button" class="stop-btn" data-who="prefB" data-idx="0">Tough</button>
+                  <button type="button" class="stop-btn active" data-who="prefB" data-idx="1">Skip</button>
+                  <button type="button" class="stop-btn" data-who="prefB" data-idx="2">Fine</button>
+                  <button type="button" class="stop-btn" data-who="prefB" data-idx="3">Happy</button>
+                  <button type="button" class="stop-btn" data-who="prefB" data-idx="4">Love</button>
                 </div>
               </div>
             </div>
@@ -300,9 +300,9 @@
                 <thead><tr><th>Math</th><th>Python &amp; SQLite</th><th>Meaning</th></tr></thead>
                 <tbody>
                   <tr>
-                    <td><var>E</var><sub>A</sub>(A), <var>E</var><sub>B</sub>(B)</td>
-                    <td><code>ea</code><code>eb</code><code>weekly_plans.effort_score_a</code><code>weekly_plans.effort_score_b</code></td>
-                    <td>Weekly effort score totals assigned to Me and Partner.</td>
+                    <td><var>B</var><sub>A</sub>(A), <var>B</var><sub>B</sub>(B)</td>
+                    <td><code>burden_a</code><code>burden_b</code><code>weekly_plans.burden_a</code><code>weekly_plans.burden_b</code></td>
+                    <td>Weekly perceived burden totals assigned to Me and Partner.</td>
                   </tr>
                   <tr>
                     <td><var>w</var><sub>A</sub>, <var>w</var><sub>B</sub></td>
@@ -405,7 +405,7 @@
                   <tr>
                     <td><var>T</var><sub>j</sub></td>
                     <td><code>weekly_minutes</code><code>ema_minutes * weekly_occurrences</code></td>
-                    <td>Weekly chore duration fed into <code>effort_score()</code>.</td>
+                    <td>Weekly chore duration fed into <code>calculate_perceived_burden()</code>.</td>
                   </tr>
                 </tbody>
               </table>
@@ -420,6 +420,6 @@
     </section>
   </div>
 
-  <script src="/static/learn.js?v=15"></script>
+  <script src="/static/learn.js?v=16"></script>
 </body>
 </html>

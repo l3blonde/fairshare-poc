@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from app.db.database import utc_now_iso
 from app.db.events import EventBus
 from app.db.repository import SQLiteStore
 from app.schemas import (
@@ -29,7 +30,7 @@ def add_chore(req: ChoreCreateRequest, store: SQLiteStore, event_bus: EventBus) 
     resolved_room = normalize_room_name(req.room_name) or "Whole Home"
     room = next((r for r in snapshot.rooms if r.name.lower() == resolved_room.lower()), None)
     if room is None:
-        room = Room(household_id=req.household_id, name=resolved_room, is_active=True)
+        room = Room(household_id=req.household_id, name=resolved_room)
         store.upsert_room(room)
 
     resolved_occ = (
@@ -49,8 +50,8 @@ def add_chore(req: ChoreCreateRequest, store: SQLiteStore, event_bus: EventBus) 
         scheduled_days=list(req.scheduled_days),
         estimated_minutes=req.estimated_minutes,
         rotatable=req.rotatable,
-        vibe_partner_a=req.vibe_partner_a,
-        vibe_partner_b=req.vibe_partner_b,
+        preference_partner_a=req.preference_partner_a,
+        preference_partner_b=req.preference_partner_b,
         last_owner=req.assigned_slot,
         rationale=f"Added for {owner.name} ({req.estimated_minutes}m)",
     )
@@ -79,10 +80,10 @@ def edit_chore(
         chore.scheduled_days = req.scheduled_days
     if req.estimated_minutes is not None:
         chore.estimated_minutes = req.estimated_minutes
-    if req.vibe_partner_a is not None:
-        chore.vibe_partner_a = req.vibe_partner_a
-    if req.vibe_partner_b is not None:
-        chore.vibe_partner_b = req.vibe_partner_b
+    if req.preference_partner_a is not None:
+        chore.preference_partner_a = req.preference_partner_a
+    if req.preference_partner_b is not None:
+        chore.preference_partner_b = req.preference_partner_b
     if req.rotatable is not None:
         chore.rotatable = req.rotatable
     if req.assigned_slot is not None:
@@ -109,21 +110,20 @@ def log_chore_completion(
 
     old_est = new_est = chore.estimated_minutes
     first_time = False
-    recorded_vibe = None
+    recorded_pref = None
 
     if not req.skipped:
         if req.actual_minutes is not None:
             new_est = ema_duration(old_est, req.actual_minutes)
             chore.estimated_minutes = new_est
 
-        if req.vibe_rating is not None:
+        if req.preference_rating is not None:
+            first_time = not store.has_partner_feedback(chore.id, partner.id)
             if req.partner_slot == "A":
-                first_time = not chore.feedback_recorded_a
-                chore.vibe_partner_a, chore.feedback_recorded_a = req.vibe_rating, True
+                chore.preference_partner_a = req.preference_rating
             else:
-                first_time = not chore.feedback_recorded_b
-                chore.vibe_partner_b, chore.feedback_recorded_b = req.vibe_rating, True
-            recorded_vibe = req.vibe_rating
+                chore.preference_partner_b = req.preference_rating
+            recorded_pref = req.preference_rating
 
         if req.completed_day:
             canonical_day = {d.lower(): d for d in WEEKDAYS_ORDER}.get(req.completed_day.strip().lower())
@@ -141,9 +141,9 @@ def log_chore_completion(
         week_number=snapshot.household.current_week,
         completed_day=req.completed_day or "Wednesday",
         actual_minutes=None if req.skipped else req.actual_minutes,
-        vibe_rating=None if req.skipped else recorded_vibe,
+        preference_rating=None if req.skipped else recorded_pref,
         skipped=req.skipped,
-        first_time_feedback=first_time,
+        created_at=utc_now_iso(),
     )
     store.add_completion(completion)
     event_bus.emit(
@@ -156,7 +156,7 @@ def log_chore_completion(
             "old_minutes": old_est,
             "new_minutes": new_est,
             "skipped": req.skipped,
-            "vibe_recorded": recorded_vibe,
+            "preference_recorded": recorded_pref,
         },
     )
     return ChoreCompleteResponse(
@@ -176,8 +176,8 @@ def request_chore_swap(
     if src is None or tgt is None:
         raise LookupError("Source or target chore not found")
 
-    src.swap_status, src.swap_target_chore_id = "pending", tgt.id
-    tgt.swap_status, tgt.swap_target_chore_id = "pending", src.id
+    src.swap_target_chore_id = tgt.id
+    tgt.swap_target_chore_id = src.id
     store.upsert_chores([src, tgt])
     event_bus.emit(
         req.household_id,
@@ -214,7 +214,6 @@ def handle_swap_response(
         status_out, event_type = "declined", "SWAP_DECLINED"
         msg = "Swap declined: original owners kept."
 
-    src.swap_status = tgt.swap_status = "none"
     src.swap_target_chore_id = tgt.swap_target_chore_id = None
     store.upsert_chores([src, tgt])
     event_bus.emit(

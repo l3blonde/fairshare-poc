@@ -2,14 +2,14 @@ from __future__ import annotations
 
 from typing import Literal, Optional
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, computed_field
 
 from app.schemas.common import (
     ChoreClassification,
     Frequency,
     PartnerSlot,
+    Preference,
     SwapStatus,
-    Vibe,
     new_id,
 )
 
@@ -27,14 +27,16 @@ class Chore(BaseModel):
     scheduled_days: list[str] = Field(default_factory=list)
     estimated_minutes: int = 15
     rotatable: bool = True
-    vibe_partner_a: Vibe = "neutral"
-    vibe_partner_b: Vibe = "neutral"
-    feedback_recorded_a: bool = False
-    feedback_recorded_b: bool = False
+    preference_partner_a: Preference = "its_fine"
+    preference_partner_b: Preference = "its_fine"
     last_owner: Optional[PartnerSlot] = None
-    swap_status: SwapStatus = "none"
     swap_target_chore_id: Optional[str] = None
     rationale: str = ""
+
+    @computed_field
+    @property
+    def swap_status(self) -> SwapStatus:
+        return "pending" if self.swap_target_chore_id else "none"
 
 
 class ChoreCompletion(BaseModel):
@@ -46,9 +48,9 @@ class ChoreCompletion(BaseModel):
     week_number: int = 1
     completed_day: str = "Monday"
     actual_minutes: Optional[int] = None
-    vibe_rating: Optional[Vibe] = None
+    preference_rating: Optional[Preference] = None
     skipped: bool = False
-    first_time_feedback: bool = True
+    created_at: str = ""
 
 
 class ChoreCreateRequest(BaseModel):
@@ -60,8 +62,8 @@ class ChoreCreateRequest(BaseModel):
     scheduled_days: list[str] = Field(default_factory=lambda: ["Wednesday"])
     estimated_minutes: int = Field(default=15, ge=5, le=240)
     assigned_slot: PartnerSlot = "A"
-    vibe_partner_a: Vibe = "neutral"
-    vibe_partner_b: Vibe = "neutral"
+    preference_partner_a: Preference = "its_fine"
+    preference_partner_b: Preference = "its_fine"
     rotatable: bool = True
     source: str = "tap"
 
@@ -73,8 +75,8 @@ class ChoreUpdateRequest(BaseModel):
     scheduled_days: Optional[list[str]] = None
     estimated_minutes: Optional[int] = Field(default=None, ge=5, le=240)
     assigned_slot: Optional[PartnerSlot] = None
-    vibe_partner_a: Optional[Vibe] = None
-    vibe_partner_b: Optional[Vibe] = None
+    preference_partner_a: Optional[Preference] = None
+    preference_partner_b: Optional[Preference] = None
     rotatable: Optional[bool] = None
     source: str = "tap"
 
@@ -87,9 +89,9 @@ class ChoreCompleteRequest(BaseModel):
         le=300,
         description="Actual minutes spent (1-300); blended via EMA 0.7*old + 0.3*actual unless skipped",
     )
-    vibe_rating: Optional[Vibe] = Field(
+    preference_rating: Optional[Preference] = Field(
         default=None,
-        description="5-level feeling: enjoy (0.7x), like (0.85x), neutral (1.0x), rather_skip (1.15x), dislike (1.3x)",
+        description="How heavy this chore feels: love_it (0.7x), happy_to_do_it (0.85x), its_fine (1.0x), rather_skip_it (1.15x), too_tough (1.3x)",
     )
     completed_day: Optional[str] = "Wednesday"
     skipped: bool = False

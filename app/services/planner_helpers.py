@@ -9,10 +9,10 @@ from app.schemas import (
     DayScheduleItem,
     PartnerInput,
     PartnerSlot,
-    Vibe,
+    PreferenceValue,
 )
 from app.services.chore_catalog import WEEKDAYS_ORDER
-from app.services.fairshare_solver import VIBE_MULT
+from app.services.fairshare_solver import PREFERENCE_MULTIPLIER
 
 
 def _build_timeline(entries: list[tuple[list[str], dict[str, Any]]]) -> dict[str, list[DayScheduleItem]]:
@@ -100,8 +100,8 @@ def preferred_days_for_chore(
 
 
 def build_chore_rationale(
-    v_self: Vibe,
-    v_other: Vibe,
+    p_self: PreferenceValue,
+    p_other: PreferenceValue,
     last_owner: Optional[PartnerSlot],
     assignee: PartnerSlot,
     name_a: str,
@@ -114,16 +114,16 @@ def build_chore_rationale(
     other_name = name_b if assignee == "A" else name_a
     if kept:
         return f"Kept with {assignee_name} per household fairness choice"
-    mult = VIBE_MULT[v_self]
+    mult = PREFERENCE_MULTIPLIER[p_self]
     if rotated and last_owner in ("A", "B"):
-        return f"Assigned to {assignee_name} · mutually disliked, rotated fairly from {other_name} last week"
-    if v_self in ("enjoy", "like") and v_other in ("dislike", "rather_skip"):
-        return f"Assigned to {assignee_name} · matched {assignee_name}'s preference ({mult:g}x) & spared {other_name}'s negative rating"
-    if v_self in ("enjoy", "like"):
+        return f"Assigned to {assignee_name} · mutually tough, rotated fairly from {other_name} last week"
+    if p_self in ("love_it", "happy_to_do_it") and p_other in ("too_tough", "rather_skip_it"):
+        return f"Assigned to {assignee_name} · matched {assignee_name}'s preference ({mult:g}x) & spared {other_name}'s heavy rating"
+    if p_self in ("love_it", "happy_to_do_it"):
         return f"Assigned to {assignee_name} · matched {assignee_name}'s preference ({mult:g}x)"
-    if v_other in ("dislike", "rather_skip"):
-        return f"Assigned to {assignee_name} · spared {other_name}'s negative rating ({VIBE_MULT[v_other]:g}x)"
+    if p_other in ("too_tough", "rather_skip_it"):
+        return f"Assigned to {assignee_name} · spared {other_name}'s heavy rating ({PREFERENCE_MULTIPLIER[p_other]:g}x)"
     if busy_slot is not None and busy_slot != assignee:
         busy_name = name_a if busy_slot == "A" else name_b
         return f"Assigned to {assignee_name} · protects {busy_name}'s Busy Week capacity"
-    return f"Assigned to {assignee_name} · balances perceived weekly WEF1 effort"
+    return f"Assigned to {assignee_name} · balances perceived weekly WEF1 burden"

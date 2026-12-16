@@ -1,8 +1,8 @@
 from __future__ import annotations
 
-from typing import Any, Literal, Optional
+from typing import Any, Optional
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, computed_field, model_validator
 
 from app.schemas.common import Frequency, PartnerSlot, new_id
 from app.schemas.reward import DateIdeaInput, RewardItem, SpinResult
@@ -20,20 +20,22 @@ class Partner(BaseModel):
     household_id: str
     slot: PartnerSlot
     name: str
-    role: Literal["creator", "partner"] = "creator"
-    daily_available_minutes: int = 25
     weekly_available_minutes: int = 175
-    busy_week: bool = False
     active_weekdays: list[str] = Field(default_factory=list)
+
+    @computed_field
+    @property
+    def daily_available_minutes(self) -> int:
+        return max(5, min(240, round(self.weekly_available_minutes / 7)))
 
     @model_validator(mode="before")
     @classmethod
     def _sync_availability(cls, data: Any) -> Any:
         if isinstance(data, dict):
-            weekly, daily = data.get("weekly_available_minutes"), data.get("daily_available_minutes")
-            if weekly is not None and daily is None:
-                data["daily_available_minutes"] = max(5, min(240, round(weekly / 7)))
-            elif daily is not None and weekly is None:
+            data = dict(data)
+            weekly = data.get("weekly_available_minutes")
+            daily = data.pop("daily_available_minutes", None)
+            if daily is not None and weekly is None:
                 data["weekly_available_minutes"] = daily * 7
         return data
 
@@ -42,7 +44,6 @@ class Room(BaseModel):
     id: str = Field(default_factory=new_id)
     household_id: str
     name: str
-    is_active: bool = True
 
 
 class PartnerSetupInput(BaseModel):
@@ -103,5 +104,4 @@ class PartnerAvailabilityUpdate(BaseModel):
     weekly_available_minutes: Optional[int] = Field(default=None, ge=15, le=1680)
     daily_available_minutes: Optional[int] = Field(default=None, ge=5, le=240)
     available_weekdays: Optional[list[str]] = None
-    busy_week: Optional[bool] = None
     source: str = "tap"

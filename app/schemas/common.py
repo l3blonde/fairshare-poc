@@ -5,7 +5,7 @@ from uuid import uuid4
 
 from pydantic import BaseModel, BeforeValidator, Field
 
-Vibe = Literal["enjoy", "like", "neutral", "rather_skip", "dislike"]
+PreferenceValue = Literal["love_it", "happy_to_do_it", "its_fine", "rather_skip_it", "too_tough"]
 FrequencyValue = Literal["daily", "weekly", "biweekly", "monthly", "one_off"]
 ChoreClassification = Literal["recurring", "one_off"]
 SwapStatus = Literal["none", "pending"]
@@ -46,11 +46,28 @@ def _coerce_frequency(value: Any) -> Any:
 Frequency = Annotated[FrequencyValue, BeforeValidator(_coerce_frequency)]
 
 
-def normalize_vibe(value: Optional[str]) -> Vibe:
+def normalize_preference(value: Optional[str]) -> PreferenceValue:
     raw = str(value or "").strip().lower().replace("-", "_").replace(" ", "_")
-    aliases = {"enjoy_it": "enjoy", "like_it": "like", "rather_skip_it": "rather_skip", "dislike_it": "dislike"}
+    aliases = {
+        "enjoy": "love_it",
+        "enjoy_it": "love_it",
+        "like": "happy_to_do_it",
+        "like_it": "happy_to_do_it",
+        "neutral": "its_fine",
+        "it's_fine": "its_fine",
+        "rather_skip": "rather_skip_it",
+        "dislike": "too_tough",
+        "dislike_it": "too_tough",
+    }
     raw = aliases.get(raw, raw)
-    return raw if raw in ("enjoy", "like", "neutral", "rather_skip", "dislike") else "neutral"  # type: ignore[return-value]
+    return raw if raw in ("love_it", "happy_to_do_it", "its_fine", "rather_skip_it", "too_tough") else "its_fine"  # type: ignore[return-value]
+
+
+def _coerce_preference(value: Any) -> Any:
+    return None if value is None else normalize_preference(str(value))
+
+
+Preference = Annotated[PreferenceValue, BeforeValidator(_coerce_preference)]
 
 
 def frequency_to_weekly_occurrences(frequency: Frequency) -> float:

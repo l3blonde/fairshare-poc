@@ -15,15 +15,12 @@ from app.services.chore_catalog import WEEKDAYS_ORDER, normalize_room_name
 from app.services.rewards_service import build_initial_joy_jar_items
 
 
-def _resolve_partner_capacity(p_in: PartnerSetupInput) -> tuple[int, int]:
+def _resolve_partner_weekly_minutes(p_in: PartnerSetupInput) -> int:
     if p_in.weekly_available_minutes is not None:
-        weekly = p_in.weekly_available_minutes
-        daily = p_in.daily_available_minutes or max(5, min(240, round(weekly / 7)))
-        return daily, weekly
+        return p_in.weekly_available_minutes
     if p_in.daily_available_minutes is not None:
-        daily = p_in.daily_available_minutes
-        return daily, daily * 7
-    return 25, 175
+        return p_in.daily_available_minutes * 7
+    return 175
 
 
 def _normalize_weekdays(days: list[str]) -> list[str]:
@@ -44,27 +41,21 @@ def create_household_bundle(
     """Create Household, Partners, Rooms, and initial Joy Jar items."""
     household = Household(name=req.household_name, current_week=1)
     p_a_in, p_b_in = req.partners[0], req.partners[1]
-    daily_a, weekly_a = _resolve_partner_capacity(p_a_in)
-    daily_b, weekly_b = _resolve_partner_capacity(p_b_in)
+    weekly_a = _resolve_partner_weekly_minutes(p_a_in)
+    weekly_b = _resolve_partner_weekly_minutes(p_b_in)
 
     partner_a = Partner(
         household_id=household.id,
         slot="A",
         name=p_a_in.name,
-        role="creator",
-        daily_available_minutes=daily_a,
         weekly_available_minutes=weekly_a,
-        busy_week=False,
         active_weekdays=_normalize_weekdays(p_a_in.available_weekdays),
     )
     partner_b = Partner(
         household_id=household.id,
         slot="B",
         name=p_b_in.name,
-        role="partner",
-        daily_available_minutes=daily_b,
         weekly_available_minutes=weekly_b,
-        busy_week=False,
         active_weekdays=_normalize_weekdays(p_b_in.available_weekdays),
     )
 
@@ -74,9 +65,9 @@ def create_household_bundle(
         norm = normalize_room_name(raw_room)
         if norm and norm.lower() not in seen:
             seen.add(norm.lower())
-            rooms.append(Room(household_id=household.id, name=norm, is_active=True))
+            rooms.append(Room(household_id=household.id, name=norm))
     if not rooms:
-        rooms = [Room(household_id=household.id, name="Whole Home", is_active=True)]
+        rooms = [Room(household_id=household.id, name="Whole Home")]
 
     reward_items = build_initial_joy_jar_items(
         household_id=household.id,
@@ -120,15 +111,11 @@ def update_partner_availability(
 
     if req.weekly_available_minutes is not None:
         partner.weekly_available_minutes = req.weekly_available_minutes
-        partner.daily_available_minutes = max(5, min(240, round(req.weekly_available_minutes / 7)))
     elif req.daily_available_minutes is not None:
-        partner.daily_available_minutes = req.daily_available_minutes
         partner.weekly_available_minutes = req.daily_available_minutes * 7
 
     if req.available_weekdays is not None:
         partner.active_weekdays = _normalize_weekdays(req.available_weekdays)
-    if req.busy_week is not None:
-        partner.busy_week = req.busy_week
 
     store.upsert_partner(partner)
     event_bus.emit(
@@ -141,7 +128,6 @@ def update_partner_availability(
             "daily_available_minutes": partner.daily_available_minutes,
             "weekly_available_minutes": partner.weekly_available_minutes,
             "active_weekdays": partner.active_weekdays,
-            "busy_week": partner.busy_week,
         },
     )
     return partner

@@ -45,25 +45,26 @@ from app.services.planner_helpers import (
 )
 
 HEURISTIC_NOTES = [
-    "EMA duration smoothing (0.7 * old + 0.3 * actual, min 5m; unchanged if skipped)",
-    "Vibe effort multipliers (enjoy=0.7, like=0.85, neutral=1.0, rather_skip=1.15, dislike=1.3)",
-    "Mutual-dislike weekly alternation lock",
+    "EMA duration smoothing (0.7 * old + 0.3 * actual, min 5m; averaged across simultaneous reports; unchanged if skipped)",
+    "Perceived burden multipliers (love_it=0.7, happy_to_do_it=0.85, its_fine=1.0, rather_skip_it=1.15, too_tough=1.3)",
+    "Mutual too-tough weekly alternation lock",
     "Available-weekday placement",
 ]
 
 
-def _chore_to_input(c: Chore, with_vibes: bool = False) -> ChoreInput:
+def _chore_to_input(c: Chore, with_preferences: bool = False) -> ChoreInput:
     """Convert a stored Chore into the minimal ChoreInput used by the solver."""
     return ChoreInput(
         id=c.id,
         name=c.name,
         minutes=c.estimated_minutes,
         weekly_occurrences=c.weekly_occurrences,
-        vibe_a=c.vibe_partner_a if with_vibes else "neutral",
-        vibe_b=c.vibe_partner_b if with_vibes else "neutral",
-        last_owner=(c.assigned_slot or c.last_owner) if with_vibes else None,
+        preference_a=c.preference_partner_a if with_preferences else "its_fine",
+        preference_b=c.preference_partner_b if with_preferences else "its_fine",
+        last_owner=(c.assigned_slot or c.last_owner) if with_preferences else None,
         room_name=c.room_name,
         scheduled_days=c.scheduled_days,
+        rotatable=c.rotatable,
     )
 
 
@@ -82,7 +83,7 @@ def _get_or_create_room(
     existing = room_by_name.get(name.lower())
     if existing is not None:
         return existing
-    room = Room(household_id=household_id, name=name, is_active=True)
+    room = Room(household_id=household_id, name=name)
     store.upsert_room(room)
     room_by_name[name.lower()] = room
     rooms.append(room)
@@ -168,8 +169,8 @@ def generate_starter_plan(req: HouseholdSetupRequest, store: SQLiteStore, event_
 
     weekly_plan = WeeklyPlan(
         household_id=household.id, week_number=1, fairness_mode="week1_50_50_minutes",
-        weight_a=round(w_a, 3), weight_b=round(1.0 - w_a, 3),
-        raw_minutes_a=raw_a, raw_minutes_b=raw_b, effort_score_a=float(raw_a), effort_score_b=float(raw_b),
+        weight_a=round(w_a, 3),
+        raw_minutes_a=raw_a, raw_minutes_b=raw_b, burden_a=float(raw_a), burden_b=float(raw_b),
     )
     store.upsert_chores(chores)
     store.upsert_weekly_plan(weekly_plan)
@@ -195,15 +196,15 @@ def _format_rebalance_response(
     solved: SolverResult, week_number: int, action: RebalanceAction, household_id: Optional[str],
 ) -> RebalanceResponse:
     vec, kept = solved.vectors, action == "keep_original"
-    ea_after = round(sum(vec.effort_a[i] for i in solved.best_a), 1)
-    eb_after = round(sum(vec.effort_b[i] for i in solved.best_b), 1)
-    ea_views_b = round(sum(vec.effort_a[i] for i in solved.best_b), 1)
-    eb_views_a = round(sum(vec.effort_b[i] for i in solved.best_a), 1)
+    ba_after = round(sum(vec.burden_a[i] for i in solved.best_a), 1)
+    bb_after = round(sum(vec.burden_b[i] for i in solved.best_b), 1)
+    ba_views_b = round(sum(vec.burden_a[i] for i in solved.best_b), 1)
+    bb_views_a = round(sum(vec.burden_b[i] for i in solved.best_a), 1)
 
     prev_a = {i for i, c in enumerate(chores) if (c.last_owner if c.last_owner in ("A", "B") else ("A" if i % 2 == 0 else "B")) == "A"}
-    ea_before = round(sum(vec.effort_a[i] for i in prev_a), 1)
-    eb_before = round(sum(vec.effort_b[i] for i in range(len(chores)) if i not in prev_a), 1)
-    joint_before, joint_after = round(ea_before + eb_before, 1), round(ea_after + eb_after, 1)
+    ba_before = round(sum(vec.burden_a[i] for i in prev_a), 1)
+    bb_before = round(sum(vec.burden_b[i] for i in range(len(chores)) if i not in prev_a), 1)
+    joint_before, joint_after = round(ba_before + bb_before, 1), round(ba_after + bb_after, 1)
     drop_pct = round(((joint_before - joint_after) / joint_before) * 100.0, 1) if joint_before > 0 else 0.0
 
     raw_a = round(sum(vec.weekly_minutes[j] for j in solved.best_a))
@@ -216,7 +217,7 @@ def _format_rebalance_response(
     elif busy_slot is not None:
         fairness_mode = "week2_busy_week_wef1"
     else:
-        fairness_mode = "week2_effort_score"
+        fairness_mode = "week2_perceived_burden"
 
     best_a_set = set(solved.best_a)
     day_cursor: dict[PartnerSlot, int] = {"A": 0, "B": 0}
@@ -226,12 +227,12 @@ def _format_rebalance_response(
             assigned_to=(assignee := "A" if idx in best_a_set else "B"),
             assigned_name=partner_a.name if assignee == "A" else partner_b.name,
             weekly_minutes=round(vec.weekly_minutes[idx], 1),
-            effort_score=round(vec.effort_a[idx] if assignee == "A" else vec.effort_b[idx], 1),
+            perceived_burden=round(vec.burden_a[idx] if assignee == "A" else vec.burden_b[idx], 1),
             rotated=(not kept) and (idx in solved.locked),
             scheduled_days=preferred_days_for_chore(c, assignee, partner_a, partner_b, day_cursor),
             rationale=build_chore_rationale(
-                vec.vibes_a[idx] if assignee == "A" else vec.vibes_b[idx],
-                vec.vibes_b[idx] if assignee == "A" else vec.vibes_a[idx],
+                vec.preferences_a[idx] if assignee == "A" else vec.preferences_b[idx],
+                vec.preferences_b[idx] if assignee == "A" else vec.preferences_a[idx],
                 c.last_owner, assignee, partner_a.name, partner_b.name,
                 (not kept) and (idx in solved.locked), busy_slot, kept,
             ),
@@ -240,23 +241,22 @@ def _format_rebalance_response(
     ]
 
     envy_audit = EnvyAudit(
-        a_own_effort_score=ea_after, a_views_b_effort_score=ea_views_b,
-        a_envy_free_exact=(ea_after / vec.w_a) <= (ea_views_b / vec.w_b) + 1e-9,
-        b_own_effort_score=eb_after, b_views_a_effort_score=eb_views_a,
-        b_envy_free_exact=(eb_after / vec.w_b) <= (eb_views_a / vec.w_a) + 1e-9,
-        is_wef1=solved.is_wef1, is_pareto_optimal=solved.is_pareto_optimal,
+        a_own_burden=ba_after, a_views_b_burden=ba_views_b,
+        a_envy_free_exact=(ba_after / vec.w_a) <= (ba_views_b / vec.w_b) + 1e-9,
+        b_own_burden=bb_after, b_views_a_burden=bb_views_a,
+        b_envy_free_exact=(bb_after / vec.w_b) <= (bb_views_a / vec.w_a) + 1e-9,
+        is_wef1=solved.is_wef1,
     )
     guarantees = [
         label for ok, label in (
             (solved.is_wef1, "Weighted Envy-Free up to One Chore (WEF1)"),
-            (solved.is_pareto_optimal, "Pareto Optimal (within rotation-valid splits)"),
             (envy_audit.a_envy_free_exact and envy_audit.b_envy_free_exact, "Strict Weighted Envy-Free (verified on this split)"),
         ) if ok
     ]
     summary = (
         f"Week {week_number} original allocation kept untouched ({partner_a.name} {raw_a}m / {partner_b.name} {raw_b}m)."
         if kept
-        else f"Week {week_number} Kajibuntan WEF1 + PO cut joint effort score by {drop_pct}% ({joint_before} -> {joint_after})."
+        else f"Week {week_number} Kajibuntan WEF1 cut joint perceived burden by {drop_pct}% ({joint_before} -> {joint_after})."
     )
     return RebalanceResponse(
         household_id=household_id, week_number=week_number, action_applied=action,
@@ -264,9 +264,9 @@ def _format_rebalance_response(
         weights={"A": round(vec.w_a, 3), "B": round(vec.w_b, 3)},
         raw_minutes={"A": raw_a, "B": raw_b},
         raw_minute_split_pct={"A": round((raw_a / total_raw) * 100.0, 1), "B": round((raw_b / total_raw) * 100.0, 1)},
-        before_effort_score={"A": ea_before, "B": eb_before}, after_effort_score={"A": ea_after, "B": eb_after},
-        joint_effort_before=joint_before, joint_effort_after=joint_after, joint_effort_drop_pct=drop_pct,
-        is_wef1=solved.is_wef1, is_pareto_optimal=solved.is_pareto_optimal,
+        before_burden={"A": ba_before, "B": bb_before}, after_burden={"A": ba_after, "B": bb_after},
+        joint_burden_before=joint_before, joint_burden_after=joint_after, joint_burden_drop_pct=drop_pct,
+        is_wef1=solved.is_wef1,
         mathematical_guarantees=guarantees, heuristic_components=list(HEURISTIC_NOTES),
         envy_audit=envy_audit,
         assigned_A=[chores[i].name for i in solved.best_a],
@@ -299,7 +299,7 @@ def rebalance_household(household_id: str, req: RebalanceRequest, store: SQLiteS
         else req.target_week
     )
 
-    chore_inputs = [_chore_to_input(c, with_vibes=True) for c in snapshot.chores]
+    chore_inputs = [_chore_to_input(c, with_preferences=True) for c in snapshot.chores]
     p_a_in, p_b_in = _partner_to_input(pa), _partner_to_input(pb)
     solved = evaluate_kept_math(chore_inputs, p_a_in, p_b_in) if action == "keep_original" else solve_rebalance_math(chore_inputs, p_a_in, p_b_in)
     result = _format_rebalance_response(chore_inputs, p_a_in, p_b_in, solved, resolved_week, action, household_id)
@@ -314,7 +314,7 @@ def rebalance_household(household_id: str, req: RebalanceRequest, store: SQLiteS
         if action != "keep_original":
             c.last_owner = c.assigned_slot or c.last_owner
             c.assigned_slot, c.assigned_partner_id = out.assigned_to, (pa.id if out.assigned_to == "A" else pb.id)
-            c.scheduled_days, c.swap_status, c.swap_target_chore_id = out.scheduled_days, "none", None
+            c.scheduled_days, c.swap_target_chore_id = out.scheduled_days, None
         c.rationale = out.rationale
     store.upsert_chores(snapshot.chores)
 
@@ -323,15 +323,15 @@ def rebalance_household(household_id: str, req: RebalanceRequest, store: SQLiteS
     store.upsert_weekly_plan(
         WeeklyPlan(
             household_id=household_id, week_number=resolved_week, fairness_mode=result.fairness_mode,
-            weight_a=result.weights["A"], weight_b=result.weights["B"],
+            weight_a=result.weights["A"],
             raw_minutes_a=result.raw_minutes["A"], raw_minutes_b=result.raw_minutes["B"],
-            effort_score_a=result.after_effort_score["A"], effort_score_b=result.after_effort_score["B"],
-            is_wef1_valid=result.is_wef1, is_pareto_optimal=result.is_pareto_optimal,
+            burden_a=result.after_burden["A"], burden_b=result.after_burden["B"],
+            is_wef1_valid=result.is_wef1,
         )
     )
     event_bus.emit(
         household_id, "WEEK_REBALANCED", "system",
-        {"week_number": resolved_week, "action_applied": action, "joint_effort_before": result.joint_effort_before, "joint_effort_after": result.joint_effort_after, "is_wef1": result.is_wef1},
+        {"week_number": resolved_week, "action_applied": action, "joint_burden_before": result.joint_burden_before, "joint_burden_after": result.joint_burden_after, "is_wef1": result.is_wef1},
     )
     result.timeline_by_day = chores_timeline(snapshot.chores, pa.name, pb.name)
     return result

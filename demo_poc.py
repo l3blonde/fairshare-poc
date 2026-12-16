@@ -32,13 +32,13 @@ def main() -> None:
                 f"Milan {s1['weekly_plan']['raw_minutes_b']}m"
             )
 
-            # 2. Week-1 Completion Feedback & EMA learning (actual minutes + vibe)
+            # 2. Week-1 Completion Feedback & EMA learning (actual minutes + preference)
             res_shower = client.post(
                 f"/api/chores/{chores['Clean shower']['id']}/complete",
                 json={
                     "partner_slot": "B",
                     "actual_minutes": 32,
-                    "vibe_rating": "dislike",
+                    "preference_rating": "too_tough",
                     "completed_day": "Sunday",
                 },
             ).json()
@@ -50,18 +50,18 @@ def main() -> None:
             # Record preferences for Week 2
             client.patch(
                 f"/api/chores/{chores['Wash dishes']['id']}",
-                json={"vibe_partner_a": "dislike", "vibe_partner_b": "enjoy"},
+                json={"preference_partner_a": "too_tough", "preference_partner_b": "love_it"},
             )
             client.patch(
                 f"/api/chores/{chores['Clean shower']['id']}",
-                json={"vibe_partner_a": "dislike", "vibe_partner_b": "dislike"},
+                json={"preference_partner_a": "too_tough", "preference_partner_b": "too_tough"},
             )
             client.patch(
                 f"/api/chores/{chores['Wash laundry']['id']}",
-                json={"vibe_partner_a": "enjoy", "vibe_partner_b": "dislike"},
+                json={"preference_partner_a": "love_it", "preference_partner_b": "too_tough"},
             )
 
-            # 3. Week-2 WEF1 + Pareto Rebalance
+            # 3. Week-2 WEF1 Rebalance
             w2 = client.post(
                 "/api/fairshare/rebalance",
                 json={
@@ -72,12 +72,12 @@ def main() -> None:
                 },
             ).json()
             print(
-                f"3. Week 2 Rebalance: Noor {w2['raw_minutes']['A']}m ({w2['after_effort_score']['A']} effort pts) | "
-                f"Milan {w2['raw_minutes']['B']}m ({w2['after_effort_score']['B']} effort pts)"
+                f"3. Week 2 Rebalance: Noor {w2['raw_minutes']['A']}m ({w2['after_burden']['A']} burden pts) | "
+                f"Milan {w2['raw_minutes']['B']}m ({w2['after_burden']['B']} burden pts)"
             )
             print(
-                f"   Joint Effort: {w2['joint_effort_before']} -> {w2['joint_effort_after']} "
-                f"(-{w2['joint_effort_drop_pct']}%) | Guarantees: {', '.join(w2['mathematical_guarantees'])}"
+                f"   Joint Burden: {w2['joint_burden_before']} -> {w2['joint_burden_after']} "
+                f"(-{w2['joint_burden_drop_pct']}%) | Guarantees: {', '.join(w2['mathematical_guarantees'])}"
             )
 
             # 4. Independent Joy Jar & Random 6-Slice Spinning Wheel

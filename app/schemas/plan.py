@@ -2,10 +2,10 @@ from __future__ import annotations
 
 from typing import Literal, Optional
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, computed_field, model_validator
 
 from app.schemas.chore import Chore, ChoreCompletion
-from app.schemas.common import DomainEventEnvelope, PartnerSlot, RebalanceAction, SwapStatus, Vibe, new_id
+from app.schemas.common import DomainEventEnvelope, PartnerSlot, Preference, RebalanceAction, SwapStatus, new_id
 from app.schemas.household import Household, Partner, Room
 from app.schemas.reward import RewardItem
 
@@ -16,17 +16,20 @@ class WeeklyPlan(BaseModel):
     week_number: int = 1
     fairness_mode: Literal[
         "week1_50_50_minutes",
-        "week2_effort_score",
+        "week2_perceived_burden",
         "week2_busy_week_wef1",
     ] = "week1_50_50_minutes"
     weight_a: float = 0.5
-    weight_b: float = 0.5
     raw_minutes_a: int = 0
     raw_minutes_b: int = 0
-    effort_score_a: float = 0.0
-    effort_score_b: float = 0.0
+    burden_a: float = 0.0
+    burden_b: float = 0.0
     is_wef1_valid: bool = True
-    is_pareto_optimal: bool = True
+
+    @computed_field
+    @property
+    def weight_b(self) -> float:
+        return round(1.0 - self.weight_a, 3)
 
 
 class DayScheduleItem(BaseModel):
@@ -55,7 +58,7 @@ class StarterPlanResponse(BaseModel):
 
 class PartnerChoreFeedback(BaseModel):
     actual_minutes: Optional[int] = Field(default=None, ge=1, le=300)
-    vibe: Optional[Vibe] = None
+    preference: Optional[Preference] = None
     skipped: bool = False
 
 
@@ -69,11 +72,12 @@ class ChoreInput(BaseModel):
     name: str
     minutes: int = Field(ge=1, le=240)
     weekly_occurrences: float = Field(default=1.0, gt=0.0, le=14.0)
-    vibe_a: Vibe = "neutral"
-    vibe_b: Vibe = "neutral"
+    preference_a: Preference = "its_fine"
+    preference_b: Preference = "its_fine"
     last_owner: Optional[PartnerSlot] = None
     room_name: str = "Whole Home"
     scheduled_days: list[str] = Field(default_factory=list)
+    rotatable: bool = True
     feedback: Optional[ChoreFeedbackPair] = None
 
 
@@ -105,21 +109,20 @@ class ChoreAssignmentOut(BaseModel):
     assigned_to: PartnerSlot
     assigned_name: str
     weekly_minutes: float
-    effort_score: float
+    perceived_burden: float
     rotated: bool
     scheduled_days: list[str]
     rationale: str
 
 
 class EnvyAudit(BaseModel):
-    a_own_effort_score: float
-    a_views_b_effort_score: float
+    a_own_burden: float
+    a_views_b_burden: float
     a_envy_free_exact: bool
-    b_own_effort_score: float
-    b_views_a_effort_score: float
+    b_own_burden: float
+    b_views_a_burden: float
     b_envy_free_exact: bool
     is_wef1: bool
-    is_pareto_optimal: bool
 
 
 class RebalanceRequest(BaseModel):
@@ -138,19 +141,18 @@ class RebalanceResponse(BaseModel):
     action_applied: RebalanceAction = "apply_from_week_2"
     fairness_mode: Literal[
         "week1_50_50_minutes",
-        "week2_effort_score",
+        "week2_perceived_burden",
         "week2_busy_week_wef1",
     ]
     weights: dict[str, float]
     raw_minutes: dict[str, int]
     raw_minute_split_pct: dict[str, float]
-    before_effort_score: dict[str, float]
-    after_effort_score: dict[str, float]
-    joint_effort_before: float
-    joint_effort_after: float
-    joint_effort_drop_pct: float
+    before_burden: dict[str, float]
+    after_burden: dict[str, float]
+    joint_burden_before: float
+    joint_burden_after: float
+    joint_burden_drop_pct: float
     is_wef1: bool
-    is_pareto_optimal: bool
     solver_type: Literal["kajibuntan_adjusted_winner"] = "kajibuntan_adjusted_winner"
     mathematical_guarantees: list[str] = Field(default_factory=list)
     heuristic_components: list[str] = Field(default_factory=list)

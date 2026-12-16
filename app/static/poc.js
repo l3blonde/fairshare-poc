@@ -6,13 +6,20 @@ const STEP_META = [
   ["WEEK 2 PLAN", '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="8"/><path d="M12 4v8h8"/></svg>'],
 ];
 const PRIORITY_ROOMS = ["Whole Home", "Kitchen", "Bathroom", "Bedroom", "Laundry"];
-const MULT = { enjoy: 0.7, like: 0.85, neutral: 1.0, rather_skip: 1.15, dislike: 1.3 };
-const VIBES = [
-  ["dislike", "Dislike it", "1.3×"],
-  ["rather_skip", "Rather skip it", "1.15×"],
-  ["neutral", "Neutral", "1.0×"],
-  ["like", "Like it", "0.85×"],
-  ["enjoy", "Enjoy it", "0.7×"],
+const PREFERENCE_MULTIPLIER = { love_it: 0.7, happy_to_do_it: 0.85, its_fine: 1.0, rather_skip_it: 1.15, too_tough: 1.3 };
+const ICON_FOR_PREF = {
+  love_it: "enjoy",
+  happy_to_do_it: "like",
+  its_fine: "neutral",
+  rather_skip_it: "rather_skip",
+  too_tough: "dislike",
+};
+const PREFERENCES = [
+  ["too_tough", "Too tough", "1.3×"],
+  ["rather_skip_it", "Rather skip it", "1.15×"],
+  ["its_fine", "It's fine", "1.0×"],
+  ["happy_to_do_it", "Happy to do it", "0.85×"],
+  ["love_it", "Love it", "0.7×"],
 ];
 const emaPreview = (oldM, actualM) => Math.max(5, Math.round(0.7 * oldM + 0.3 * actualM));
 
@@ -192,21 +199,21 @@ function renderStep2() {
 function renderFeedbackStep(slot, storeMap) {
   const ticks = [1, 15, 30, 45, 60];
   const cards = state.starterPlan.chores.map((c) => {
-    const fb = (storeMap[c.id] ||= { vibe: "neutral", minutes: c.estimated_minutes, skipped: false });
+    const fb = (storeMap[c.id] ||= { preference: "its_fine", minutes: c.estimated_minutes, skipped: false });
     const ema = emaPreview(c.estimated_minutes, fb.minutes);
     const minText = fb.minutes === c.estimated_minutes ? `${fb.minutes}m (prior)` : `${fb.minutes}m → EMA ${ema}m`;
     const tickHtml = ticks.map((m) => `<button type="button" class="tick-btn" data-snap="${c.id}:${m}" ${fb.skipped ? "disabled" : ""}>${m}m</button>`).join("");
     return `
       <div class="fb-card">
         <div class="row-between"><strong>${esc(c.name)} <span class="meta">(${esc(c.room_name)} · ${c.frequency})</span></strong><label class="meta"><input type="checkbox" data-skip="${c.id}" ${fb.skipped ? "checked" : ""} /> Skip (keep ${c.estimated_minutes}m)</label></div>
-        <div class="vibe-group">${VIBES.map(([v, lbl, mult]) => `<button type="button" class="vibe-btn ${fb.vibe === v && !fb.skipped ? "active" : ""}" data-vibe="${c.id}:${v}" ${fb.skipped ? "disabled" : ""}><img class="vibe-face" src="/static/vibes/${v}.svg" alt="${lbl}" /><span>${lbl}</span><span class="meta">${mult}</span></button>`).join("")}</div>
+        <div class="vibe-group">${PREFERENCES.map(([p, lbl, mult]) => `<button type="button" class="vibe-btn ${fb.preference === p && !fb.skipped ? "active" : ""}" data-vibe="${c.id}:${p}" ${fb.skipped ? "disabled" : ""}><img class="vibe-face" src="/static/vibes/${ICON_FOR_PREF[p]}.svg" alt="${lbl}" /><span>${lbl}</span><span class="meta">${mult}</span></button>`).join("")}</div>
         <div class="slider-row"><span class="meta" style="padding-top:3px">Actual time (prior ${c.estimated_minutes}m):</span><div class="slider-wrap"><input type="range" min="1" max="60" step="1" value="${fb.minutes}" data-min="${c.id}" data-old="${c.estimated_minutes}" ${fb.skipped ? "disabled" : ""} /><div class="slider-ticks">${tickHtml}</div></div><span class="meta" style="padding-top:3px" id="min-lbl-${c.id}">${minText}</span></div>
       </div>`;
   }).join("");
 
   const intro = slot === "A"
-    ? promptHtml("Now, share your feedback.", "EMA = 0.7×old + 0.3×actual · Ticking Skip keeps the prior time.")
-    : promptHtml("Next, add your partner's feedback.", "EMA = 0.7×old + 0.3×actual · Optional Busy Week below.");
+    ? promptHtml("How heavy does each chore feel to you?", "EMA = 0.7×old + 0.3×actual · Ticking Skip keeps the prior time.")
+    : promptHtml("Next, how heavy does each chore feel to your partner?", "EMA = 0.7×old + 0.3×actual · Optional Busy Week below.");
 
   const busyHtml = slot === "B" ? `
     <div class="card row-between">
@@ -215,7 +222,7 @@ function renderFeedbackStep(slot, storeMap) {
     </div>` : "";
 
   $("step-view").innerHTML = `${intro}${busyHtml}<div>${cards}</div>`;
-  document.querySelectorAll("[data-vibe]").forEach((b) => (b.onclick = () => { const [id, v] = b.dataset.vibe.split(":"); storeMap[id].vibe = v; render(); }));
+  document.querySelectorAll("[data-vibe]").forEach((b) => (b.onclick = () => { const [id, p] = b.dataset.vibe.split(":"); storeMap[id].preference = p; render(); }));
   document.querySelectorAll("[data-min]").forEach((r) => (r.oninput = () => {
     const val = Number(r.value), oldM = Number(r.dataset.old);
     storeMap[r.dataset.min].minutes = val;
@@ -239,33 +246,33 @@ function renderStep5() {
   const pills = (slot, cls) => r.assignments.filter((a) => a.assigned_to === slot).map((a) => {
     const changed = prevOwner[a.chore_id] && prevOwner[a.chore_id] !== a.assigned_to;
     const tag = a.rotated ? `<span class="badge badge-dark">ROTATED</span>` : changed ? `<span class="badge">CHANGED</span>` : "";
-    return `<div class="pill ${cls}"><span>${esc(a.name)} ${tag}</span><span class="meta">${a.effort_score} pts</span></div>`;
+    return `<div class="pill ${cls}"><span>${esc(a.name)} ${tag}</span><span class="meta">${a.perceived_burden} pts</span></div>`;
   }).join("");
 
   const rows = r.assignments.map((a) => {
     const c = snapChores[a.chore_id] || {};
-    const va = c.vibe_partner_a || "neutral", vb = c.vibe_partner_b || "neutral";
-    const da = a.weekly_minutes * (MULT[va] || 1), db = a.weekly_minutes * (MULT[vb] || 1);
-    return { a, va, vb, da, db, ratio: da / Math.max(0.1, db) };
+    const pa = c.preference_partner_a || "its_fine", pb = c.preference_partner_b || "its_fine";
+    const ba = a.weekly_minutes * (PREFERENCE_MULTIPLIER[pa] || 1), bb = a.weekly_minutes * (PREFERENCE_MULTIPLIER[pb] || 1);
+    return { a, pa, pb, ba, bb, ratio: ba / Math.max(0.1, bb) };
   }).sort((x, y) => x.ratio - y.ratio)
-    .map((x) => `<tr><td>${esc(x.a.name)}</td><td class="meta">${x.a.weekly_minutes}m</td><td>${x.va}</td><td>${x.vb}</td><td class="meta">${x.da.toFixed(1)}</td><td class="meta">${x.db.toFixed(1)}</td><td class="meta">${x.ratio.toFixed(2)}</td><td><strong>${esc(x.a.assigned_name)}</strong></td></tr>`)
+    .map((x) => `<tr><td>${esc(x.a.name)}</td><td class="meta">${x.a.weekly_minutes}m</td><td>${x.pa}</td><td>${x.pb}</td><td class="meta">${x.ba.toFixed(1)}</td><td class="meta">${x.bb.toFixed(1)}</td><td class="meta">${x.ratio.toFixed(2)}</td><td><strong>${esc(x.a.assigned_name)}</strong></td></tr>`)
     .join("");
 
   $("step-view").innerHTML = `
-    ${promptHtml("Finally, see your fairer Week 2 plan.", "Rebalanced with Kajibuntan (WEF1) to cut total perceived effort.")}
+    ${promptHtml("Finally, see your fairer Week 2 plan.", "Rebalanced with Kajibuntan (WEF1) to cut total perceived burden.")}
     <div class="grid-3" style="margin-bottom:14px">
-      <div class="stat-card"><div class="stat-label">Joint Effort</div><div class="stat-val">${r.joint_effort_before} → ${r.joint_effort_after}</div><div class="meta">-${r.joint_effort_drop_pct}%</div></div>
+      <div class="stat-card"><div class="stat-label">Joint Burden</div><div class="stat-val">${r.joint_burden_before} → ${r.joint_burden_after}</div><div class="meta">-${r.joint_burden_drop_pct}%</div></div>
       <div class="stat-card"><div class="stat-label">Minute Split</div><div class="stat-val">${r.raw_minute_split_pct.A}% / ${r.raw_minute_split_pct.B}%</div><div class="meta">${r.raw_minutes.A}m vs ${r.raw_minutes.B}m</div></div>
-      <div class="stat-card"><div class="stat-label">Fairness Proof</div><div class="stat-val">${r.is_wef1 ? "WEF1 ✓" : "WEF1 ✗"} · ${r.is_pareto_optimal ? "PO ✓" : "PO ✗"}</div><div class="meta">Kajibuntan WEF1</div></div>
+      <div class="stat-card"><div class="stat-label">Fairness Proof</div><div class="stat-val">${r.is_wef1 ? "WEF1 ✓" : "WEF1 ✗"}</div><div class="meta">Kajibuntan WEF1</div></div>
     </div>
     <div class="card">${splitBarHtml(r.raw_minutes.A, r.raw_minutes.B)}</div>
     ${compareColsHtml(
-      { title: `You · ${r.after_effort_score.A} effort pts`, pct: r.raw_minute_split_pct.A, pills: pills("A", "pill-a") },
-      { title: `Partner · ${r.after_effort_score.B} effort pts`, pct: r.raw_minute_split_pct.B, pills: pills("B", "pill-b") }
+      { title: `You · ${r.after_burden.A} burden pts`, pct: r.raw_minute_split_pct.A, pills: pills("A", "pill-a") },
+      { title: `Partner · ${r.after_burden.B} burden pts`, pct: r.raw_minute_split_pct.B, pills: pills("B", "pill-b") }
     )}
     <details class="card">
-      <summary style="cursor:pointer;font-weight:600">Show Math Breakdown Table (Sorted by Ratio d_A / d_B)</summary>
-      <table><thead><tr><th>Chore</th><th>Wk Min</th><th>You</th><th>Partner</th><th>d_A</th><th>d_B</th><th>d_A/d_B</th><th>Owner</th></tr></thead><tbody>${rows}</tbody></table>
+      <summary style="cursor:pointer;font-weight:600">Show Math Breakdown Table (Sorted by Ratio b_A / b_B)</summary>
+      <table><thead><tr><th>Chore</th><th>Wk Min</th><th>You</th><th>Partner</th><th>b_A</th><th>b_B</th><th>b_A/b_B</th><th>Owner</th></tr></thead><tbody>${rows}</tbody></table>
     </details>`;
   $("next-btn").textContent = "Start Over";
 }
@@ -297,13 +304,13 @@ async function handleNext() {
           room_name: c.room_name,
           minutes: c.estimated_minutes,
           weekly_occurrences: c.weekly_occurrences,
-          vibe_a: "neutral",
-          vibe_b: "neutral",
+          preference_a: "its_fine",
+          preference_b: "its_fine",
           last_owner: c.assigned_slot || "A",
           scheduled_days: c.scheduled_days || [],
           feedback: {
-            partner_a: fbA ? { actual_minutes: fbA.minutes, vibe: fbA.vibe, skipped: fbA.skipped } : null,
-            partner_b: fbB ? { actual_minutes: fbB.minutes, vibe: fbB.vibe, skipped: fbB.skipped } : null,
+            partner_a: fbA ? { actual_minutes: fbA.minutes, preference: fbA.preference, skipped: fbA.skipped } : null,
+            partner_b: fbB ? { actual_minutes: fbB.minutes, preference: fbB.preference, skipped: fbB.skipped } : null,
           },
         };
       });
@@ -318,8 +325,8 @@ async function handleNext() {
       state.snapshot = {
         chores: inlineChores.map((c) => ({
           id: c.id,
-          vibe_partner_a: c.feedback.partner_a && !c.feedback.partner_a.skipped ? c.feedback.partner_a.vibe : "neutral",
-          vibe_partner_b: c.feedback.partner_b && !c.feedback.partner_b.skipped ? c.feedback.partner_b.vibe : "neutral",
+          preference_partner_a: c.feedback.partner_a && !c.feedback.partner_a.skipped ? c.feedback.partner_a.preference : "its_fine",
+          preference_partner_b: c.feedback.partner_b && !c.feedback.partner_b.skipped ? c.feedback.partner_b.preference : "its_fine",
         })),
       };
       state.step = 5;

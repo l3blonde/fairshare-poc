@@ -46,7 +46,14 @@ class SQLiteStore(SQLiteReadMixin):
     def _upsert_household_conn(self, conn: sqlite3.Connection, h: Household) -> None:
         last_spin = h.last_spin_result.model_dump_json() if h.last_spin_result else None
         conn.execute(
-            "INSERT OR REPLACE INTO households (id, name, current_week, last_spin_json, created_at) VALUES (?, ?, ?, ?, ?)",
+            """
+            INSERT INTO households (id, name, current_week, last_spin_json, created_at)
+            VALUES (?, ?, ?, ?, ?)
+            ON CONFLICT(id) DO UPDATE SET
+                name = excluded.name,
+                current_week = excluded.current_week,
+                last_spin_json = excluded.last_spin_json
+            """,
             (h.id, h.name, h.current_week, last_spin, utc_now_iso()),
         )
 
@@ -61,15 +68,18 @@ class SQLiteStore(SQLiteReadMixin):
     def _upsert_partner_conn(self, conn: sqlite3.Connection, p: Partner) -> None:
         conn.execute(
             """
-            INSERT OR REPLACE INTO partners
-            (id, household_id, slot, name, role, daily_available_minutes,
-             weekly_available_minutes, busy_week, active_weekdays_json)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            INSERT INTO partners
+            (id, household_id, slot, name, weekly_available_minutes, active_weekdays_json)
+            VALUES (?, ?, ?, ?, ?, ?)
+            ON CONFLICT(id) DO UPDATE SET
+                slot = excluded.slot,
+                name = excluded.name,
+                weekly_available_minutes = excluded.weekly_available_minutes,
+                active_weekdays_json = excluded.active_weekdays_json
             """,
             (
-                p.id, p.household_id, p.slot, p.name, p.role,
-                p.daily_available_minutes, p.weekly_available_minutes,
-                int(p.busy_week), json.dumps(p.active_weekdays),
+                p.id, p.household_id, p.slot, p.name,
+                p.weekly_available_minutes, json.dumps(p.active_weekdays),
             ),
         )
 
@@ -79,8 +89,12 @@ class SQLiteStore(SQLiteReadMixin):
 
     def _upsert_room_conn(self, conn: sqlite3.Connection, room: Room) -> None:
         conn.execute(
-            "INSERT OR REPLACE INTO rooms (id, household_id, name, is_active) VALUES (?, ?, ?, ?)",
-            (room.id, room.household_id, room.name, int(room.is_active)),
+            """
+            INSERT INTO rooms (id, household_id, name)
+            VALUES (?, ?, ?)
+            ON CONFLICT(id) DO UPDATE SET name = excluded.name
+            """,
+            (room.id, room.household_id, room.name),
         )
 
     def upsert_room(self, room: Room) -> None:
@@ -90,20 +104,31 @@ class SQLiteStore(SQLiteReadMixin):
     def _upsert_chore_conn(self, conn: sqlite3.Connection, c: Chore) -> None:
         conn.execute(
             """
-            INSERT OR REPLACE INTO chores
-            (id, household_id, room_id, room_name, assigned_partner_id, assigned_slot,
-             name, frequency, weekly_occurrences, scheduled_days_json, estimated_minutes,
-             rotatable, vibe_partner_a, vibe_partner_b, feedback_recorded_a, feedback_recorded_b,
-             last_owner, swap_status, swap_target_chore_id, rationale)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            INSERT INTO chores
+            (id, household_id, room_id, assigned_partner_id, name, frequency,
+             weekly_occurrences, scheduled_days_json, estimated_minutes, rotatable,
+             preference_partner_a, preference_partner_b, last_owner, swap_target_chore_id, rationale)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(id) DO UPDATE SET
+                room_id = excluded.room_id,
+                assigned_partner_id = excluded.assigned_partner_id,
+                name = excluded.name,
+                frequency = excluded.frequency,
+                weekly_occurrences = excluded.weekly_occurrences,
+                scheduled_days_json = excluded.scheduled_days_json,
+                estimated_minutes = excluded.estimated_minutes,
+                rotatable = excluded.rotatable,
+                preference_partner_a = excluded.preference_partner_a,
+                preference_partner_b = excluded.preference_partner_b,
+                last_owner = excluded.last_owner,
+                swap_target_chore_id = excluded.swap_target_chore_id,
+                rationale = excluded.rationale
             """,
             (
-                c.id, c.household_id, c.room_id, c.room_name, c.assigned_partner_id,
-                c.assigned_slot, c.name, c.frequency, c.weekly_occurrences,
-                json.dumps(c.scheduled_days), c.estimated_minutes, int(c.rotatable),
-                c.vibe_partner_a, c.vibe_partner_b, int(c.feedback_recorded_a),
-                int(c.feedback_recorded_b), c.last_owner, c.swap_status,
-                c.swap_target_chore_id, c.rationale,
+                c.id, c.household_id, c.room_id, c.assigned_partner_id, c.name,
+                c.frequency, c.weekly_occurrences, json.dumps(c.scheduled_days),
+                c.estimated_minutes, int(c.rotatable), c.preference_partner_a,
+                c.preference_partner_b, c.last_owner, c.swap_target_chore_id, c.rationale,
             ),
         )
 
@@ -116,37 +141,48 @@ class SQLiteStore(SQLiteReadMixin):
                 self._upsert_chore_conn(conn, c)
 
     def add_completion(self, comp: ChoreCompletion) -> None:
+        created_at = comp.created_at or utc_now_iso()
         with self._tx() as conn:
             conn.execute(
                 """
-                INSERT OR REPLACE INTO chore_completions
-                (id, household_id, chore_id, completed_by_partner_id, partner_slot,
-                 week_number, completed_day, actual_minutes, vibe_rating, skipped,
-                 first_time_feedback)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                INSERT INTO chore_completions
+                (id, household_id, chore_id, completed_by_partner_id,
+                 week_number, completed_day, actual_minutes, preference_rating, skipped, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(id) DO UPDATE SET
+                    week_number = excluded.week_number,
+                    completed_day = excluded.completed_day,
+                    actual_minutes = excluded.actual_minutes,
+                    preference_rating = excluded.preference_rating,
+                    skipped = excluded.skipped
                 """,
                 (
                     comp.id, comp.household_id, comp.chore_id, comp.completed_by_partner_id,
-                    comp.partner_slot, comp.week_number, comp.completed_day,
-                    comp.actual_minutes, comp.vibe_rating, int(comp.skipped),
-                    int(comp.first_time_feedback),
+                    comp.week_number, comp.completed_day, comp.actual_minutes,
+                    comp.preference_rating, int(comp.skipped), created_at,
                 ),
             )
 
     def _upsert_weekly_plan_conn(self, conn: sqlite3.Connection, plan: WeeklyPlan) -> None:
         conn.execute(
             """
-            INSERT OR REPLACE INTO weekly_plans
-            (id, household_id, week_number, fairness_mode, weight_a, weight_b,
-             raw_minutes_a, raw_minutes_b, effort_score_a, effort_score_b,
-             is_wef1_valid, is_pareto_optimal)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            INSERT INTO weekly_plans
+            (id, household_id, week_number, fairness_mode, weight_a,
+             raw_minutes_a, raw_minutes_b, burden_a, burden_b, is_wef1_valid)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(household_id, week_number) DO UPDATE SET
+                fairness_mode = excluded.fairness_mode,
+                weight_a = excluded.weight_a,
+                raw_minutes_a = excluded.raw_minutes_a,
+                raw_minutes_b = excluded.raw_minutes_b,
+                burden_a = excluded.burden_a,
+                burden_b = excluded.burden_b,
+                is_wef1_valid = excluded.is_wef1_valid
             """,
             (
                 plan.id, plan.household_id, plan.week_number, plan.fairness_mode,
-                plan.weight_a, plan.weight_b, plan.raw_minutes_a, plan.raw_minutes_b,
-                plan.effort_score_a, plan.effort_score_b, int(plan.is_wef1_valid),
-                int(plan.is_pareto_optimal),
+                plan.weight_a, plan.raw_minutes_a, plan.raw_minutes_b,
+                plan.burden_a, plan.burden_b, int(plan.is_wef1_valid),
             ),
         )
 
